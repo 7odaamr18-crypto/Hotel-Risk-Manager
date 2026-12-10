@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import joblib
+import shap
 import matplotlib.pyplot as plt
 from pathlib import Path
 from sklearn.model_selection import train_test_split
@@ -608,6 +609,118 @@ elif page == t["predict"]:
             st.success(t["low"])
 
         st.caption(t["estimate"])
+
+        # ==========================================
+        # LOCAL EXPLAINABILITY - SHAP
+        # ==========================================
+
+        st.markdown("---")
+        st.markdown("### 🔍 Why This Prediction?" if not is_ar else "### 🔍 لماذا ظهر هذا التوقع؟")
+
+        try:
+            preprocessor = model.named_steps["preprocessing"]
+            classifier = model.named_steps["model"]
+
+            transformed_input = preprocessor.transform(input_data)
+            feature_names = preprocessor.get_feature_names_out()
+
+            explainer = shap.TreeExplainer(classifier)
+            shap_values = explainer.shap_values(transformed_input)
+
+            # SHAP may return a list or an array, depending on its version.
+            if isinstance(shap_values, list):
+                local_values = shap_values[1][0]
+            else:
+                shap_values = shap_values.values if hasattr(shap_values, "values") else shap_values
+
+                if len(shap_values.shape) == 3:
+                    # Common formats: (rows, features, classes) or (classes, rows, features)
+                    if shap_values.shape[0] == 1 and shap_values.shape[1] == len(feature_names):
+                        local_values = shap_values[0, :, 1]
+                    elif shap_values.shape[1] == 1 and shap_values.shape[2] == len(feature_names):
+                        local_values = shap_values[1, 0, :]
+                    else:
+                        raise ValueError(
+                            f"Unexpected SHAP output shape: {shap_values.shape}"
+                        )
+                else:
+                    local_values = shap_values[0]
+
+            importance_df = pd.DataFrame({
+                "Feature": feature_names,
+                "SHAP Impact": local_values
+            })
+
+            importance_df["Direction"] = importance_df["SHAP Impact"].apply(
+                lambda value: (
+                    "يزيد احتمالية الإلغاء" if value > 0 else "يقلل احتمالية الإلغاء"
+                ) if is_ar else (
+                    "Increases cancellation risk" if value > 0
+                    else "Decreases cancellation risk"
+                )
+            )
+
+            importance_df["Absolute Impact"] = importance_df["SHAP Impact"].abs()
+            importance_df = importance_df.sort_values(
+                "Absolute Impact", ascending=False
+            ).head(10)
+
+            if is_ar:
+                st.write(
+                    "أهم الخصائص التي أثرت في توقع النموذج لهذا الحجز:"
+                )
+            else:
+                st.write(
+                    "The features with the strongest influence on this booking's prediction:"
+                )
+
+            st.dataframe(
+                importance_df[["Feature", "SHAP Impact", "Direction"]],
+                use_container_width=True,
+                hide_index=True
+            )
+
+            fig_shap, ax_shap = plt.subplots(figsize=(9, 5))
+            bar_colors = [
+                "green" if value < 0 else "red"
+                for value in importance_df["SHAP Impact"]
+            ]
+
+            ax_shap.barh(
+                importance_df["Feature"],
+                importance_df["SHAP Impact"],
+                color=bar_colors
+            )
+            ax_shap.axvline(0, color="black", linewidth=0.8)
+            ax_shap.set_xlabel("SHAP Value")
+            ax_shap.set_title(
+                "تأثير الخصائص على التوقع" if is_ar
+                else "Local Explanation - Cancellation Prediction"
+            )
+            ax_shap.invert_yaxis()
+            fig_shap.tight_layout()
+            st.pyplot(fig_shap, use_container_width=True)
+            plt.close(fig_shap)
+
+            if is_ar:
+                st.caption(
+                    "القيم الموجبة تدفع توقع النموذج ناحية الإلغاء، "
+                    "والقيم السالبة تدفعه بعيدًا عن الإلغاء. "
+                    "هذا تفسير لقرار النموذج وليس إثباتًا لعلاقة سببية."
+                )
+            else:
+                st.caption(
+                    "Positive SHAP values push the model toward predicting cancellation; "
+                    "negative values push it away. This explains model behavior and "
+                    "does not prove cause and effect."
+                )
+
+        except Exception as error:
+            st.warning(
+                "تعذر إنشاء تفسير SHAP لهذا الحجز." if is_ar
+                else "SHAP explanation could not be generated."
+            )
+            st.caption(str(error))
 
         with st.expander(t["summary"]):
             st.dataframe(input_data, use_container_width=True)
