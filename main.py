@@ -1,7 +1,13 @@
 import streamlit as st
 import pandas as pd
 import joblib
+import matplotlib.pyplot as plt
 from pathlib import Path
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score, f1_score,
+    confusion_matrix, classification_report, roc_auc_score
+)
 
 # ==========================================
 # PAGE SETTINGS
@@ -614,41 +620,112 @@ elif page == t["performance"]:
 
     header(t["performance_title"], t["performance_desc"])
 
-    c1, c2, c3, c4 = st.columns(4)
+    @st.cache_data(show_spinner=False)
+    def load_performance_data(csv_path):
+        data = pd.read_csv(csv_path)
+        feature_columns = [
+            "hotel", "lead_time", "adults", "children",
+            "previous_cancellations", "market_segment", "deposit_type",
+            "adr", "total_of_special_requests"
+        ]
+        required = feature_columns + ["is_canceled"]
+        missing = [column for column in required if column not in data.columns]
+        if missing:
+            raise ValueError("Missing required dataset columns: " + ", ".join(missing))
+        X = data[feature_columns]
+        y = data["is_canceled"]
+        X_train, X_temp, y_train, y_temp = train_test_split(
+            X, y, test_size=0.30, random_state=42, stratify=y
+        )
+        X_val, X_test, y_val, y_test = train_test_split(
+            X_temp, y_temp, test_size=0.50, random_state=42, stratify=y_temp
+        )
+        model = joblib.load(MODEL_PATH)
+        predictions = model.predict(X_test)
+        probabilities = model.predict_proba(X_test)[:, 1]
+        scores = {
+            "accuracy": accuracy_score(y_test, predictions),
+            "precision": precision_score(y_test, predictions, zero_division=0),
+            "recall": recall_score(y_test, predictions, zero_division=0),
+            "f1": f1_score(y_test, predictions, zero_division=0),
+            "roc_auc": roc_auc_score(y_test, probabilities)
+        }
+        matrix = confusion_matrix(y_test, predictions, labels=[0, 1])
+        report = classification_report(
+            y_test, predictions,
+            target_names=["Not Canceled", "Canceled"], zero_division=0
+        )
+        # Aggregate one-hot encoded Random Forest importances back to original columns.
+        fitted_preprocessor = model.named_steps["preprocessing"]
+        fitted_classifier = model.named_steps["model"]
+        transformed_names = fitted_preprocessor.get_feature_names_out()
+        raw_importances = fitted_classifier.feature_importances_
+        grouped = {}
+        for name, value in zip(transformed_names, raw_importances):
+            original_name = name.split("__", 1)[-1]
+            original_name = next(
+                (feature for feature in feature_columns
+                 if original_name == feature or original_name.startswith(feature + "_")),
+                original_name
+            )
+            grouped[original_name] = grouped.get(original_name, 0.0) + float(value)
+        importance = pd.Series(grouped).sort_values(ascending=True)
+        return scores, matrix, report, importance
 
-    with c1:
-        metric(t["accuracy"], "74.46%")
-
-    with c2:
-        metric(t["precision"], "52.70%")
-
-    with c3:
-        metric(t["recall"], "69.27%")
-
-    with c4:
-        metric(t["f1"], "59.86%")
-
-    st.markdown("---")
-
-    matrix_path = BASE / "test_confusion_matrix.png"
-    importance_path = BASE / "feature_importance.png"
-    report_path = BASE / "test_classification_report.txt"
-
-    st.markdown(f"### {t['matrix']}")
-    if matrix_path.exists():
-        st.image(str(matrix_path), use_container_width=True)
+    data_path = BASE / "hotel_cleaned.csv"
+    if not data_path.exists():
+        st.error("hotel_cleaned.csv is missing. Upload it beside main.py in your GitHub repository.")
+    elif not MODEL_PATH.exists():
+        st.error("The trained Random Forest model file is missing.")
     else:
-        st.info(t["not_found"])
+        try:
+            with st.spinner("Evaluating the trained model and preparing charts..."):
+                scores, matrix, report, importance = load_performance_data(str(data_path))
 
-    st.markdown(f"### {t['importance']}")
-    if importance_path.exists():
-        st.image(str(importance_path), use_container_width=True)
-    else:
-        st.info(t["not_found"])
+            c1, c2, c3, c4 = st.columns(4)
+            with c1:
+                metric(t["accuracy"], f"{scores['accuracy']:.2%}")
+            with c2:
+                metric(t["precision"], f"{scores['precision']:.2%}")
+            with c3:
+                metric(t["recall"], f"{scores['recall']:.2%}")
+            with c4:
+                metric(t["f1"], f"{scores['f1']:.2%}")
 
-    if report_path.exists():
-        with st.expander(t["report"]):
-            st.text(report_path.read_text(encoding="utf-8"))
+            st.metric(t["roc"], f"{scores['roc_auc']:.2%}")
+            st.markdown("---")
+
+            st.markdown(f"### {t['matrix']}")
+            fig_cm, ax_cm = plt.subplots(figsize=(7, 5))
+            image = ax_cm.imshow(matrix, cmap="Blues")
+            ax_cm.set_xticks([0, 1], labels=["Not Canceled", "Canceled"])
+            ax_cm.set_yticks([0, 1], labels=["Not Canceled", "Canceled"])
+            ax_cm.set_xlabel("Predicted label")
+            ax_cm.set_ylabel("True label")
+            ax_cm.set_title("Tuned Random Forest - Test Confusion Matrix")
+            for row in range(2):
+                for col in range(2):
+                    ax_cm.text(col, row, f"{matrix[row, col]:,}",
+                               ha="center", va="center", color="black", fontsize=12)
+            fig_cm.colorbar(image, ax=ax_cm, fraction=0.046, pad=0.04)
+            fig_cm.tight_layout()
+            st.pyplot(fig_cm, use_container_width=True)
+            plt.close(fig_cm)
+
+            st.markdown(f"### {t['importance']}")
+            fig_imp, ax_imp = plt.subplots(figsize=(9, 5))
+            ax_imp.barh(importance.index, importance.values)
+            ax_imp.set_xlabel("Aggregated Random Forest feature importance")
+            ax_imp.set_title("Feature Importance - Tuned Random Forest")
+            fig_imp.tight_layout()
+            st.pyplot(fig_imp, use_container_width=True)
+            plt.close(fig_imp)
+
+            with st.expander(t["report"]):
+                st.code(report, language="text")
+        except Exception as error:
+            st.error("Could not generate model performance charts.")
+            st.exception(error)
 
 # ==========================================
 # ABOUT
