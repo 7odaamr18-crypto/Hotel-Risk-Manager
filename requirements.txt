@@ -1,6 +1,8 @@
 streamlit
 pandas
 numpy
-scikit-learn==1.10.0
-matplotlib
+scikit-learn
 joblib
+matplotlib
+seaborn
+shap
