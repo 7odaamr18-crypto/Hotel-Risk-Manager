@@ -21,8 +21,8 @@ st.set_page_config(
 BASE = Path(__file__).resolve().parent
 ASSETS = BASE / "assets"
 
-MODEL_PATH = BASE / "tuned_models.joblib"
-METRICS_PATH = BASE / "final_test_metrics.csv"
+MODEL_PATH = BASE / "tuned_random_forest.pkl.gz"
+METRICS_PATH = BASE / "test_metrics.csv"
 IMPORTANCE_PATH = BASE / "feature_importance.csv"
 CONFUSION_PATH = BASE / "test_confusion_matrix.png"
 CLASSIFICATION_PATH = BASE / "test_classification_report.txt"
@@ -648,14 +648,14 @@ def load_model():
 
     if selected_model is None:
         raise ValueError(
-            "Random Forest model was not found inside tuned_models.joblib."
+            "Random Forest model was not found inside tuned_random_forest.pkl.gz."
         )
 
     return selected_model
 
 
 if not MODEL_PATH.exists():
-    st.error("Model file tuned_models.joblib was not found.")
+    st.error("Model file tuned_random_forest.pkl.gz was not found.")
     st.stop()
 
 try:
