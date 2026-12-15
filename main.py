@@ -1783,7 +1783,7 @@ elif page == t["monitoring"]:
         try:
             import monitoring as monitoring_module
             monitoring_module.main()
-            monitoring_df = load_csv(str(MONITORING_PATH))
+            monitoring_df = pd.read_csv(MONITORING_PATH)
         except Exception as monitoring_error:
             st.warning(t["run_monitoring"])
             st.caption(str(monitoring_error))
