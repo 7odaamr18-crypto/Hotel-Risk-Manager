@@ -1,0 +1,26 @@
+HOTEL RISK MANAGER
+MODEL MONITORING SUMMARY
+=======================================================
+
+Selected Model: Random Forest
+Monitoring Mode: Demonstration: Validation sample
+Reference Records: 60907
+Current Records: 13051
+
+Predicted Cancellation Rate: 36.00%
+High Risk Booking Rate: 21.28%
+
+Data Drift:
+                  Feature      PSI Drift Status  Reference Missing %  Current Missing %
+                    hotel 0.000328          Low                  0.0                0.0
+                lead_time 0.001286          Low                  0.0                0.0
+                   adults 0.000026          Low                  0.0                0.0
+                 children 0.000000          Low                  0.0                0.0
+   previous_cancellations 0.000000          Low                  0.0                0.0
+           market_segment 0.001251          Low                  0.0                0.0
+             deposit_type 0.000027          Low                  0.0                0.0
+                      adr 0.001982          Low                  0.0                0.0
+total_of_special_requests 0.000412          Low                  0.0                0.0
+
+
+Note: PSI thresholds are indicative monitoring guidelines, not proof of model degradation.

@@ -1,0 +1,10 @@
+Feature,PSI,Drift Status,Reference Missing %,Current Missing %
+hotel,0.00032834490901769147,Low,0.0,0.0
+lead_time,0.0012861962418221813,Low,0.0,0.0
+adults,2.5705623755468733e-05,Low,0.0,0.0
+children,0.0,Low,0.0,0.0
+previous_cancellations,0.0,Low,0.0,0.0
+market_segment,0.0012510888976383703,Low,0.0,0.0
+deposit_type,2.715554181426306e-05,Low,0.0,0.0
+adr,0.0019821114941124527,Low,0.0,0.0
+total_of_special_requests,0.00041205601481285586,Low,0.0,0.0

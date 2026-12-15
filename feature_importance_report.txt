@@ -1,0 +1,23 @@
+HOTEL RISK MANAGER
+MODEL EXPLAINABILITY REPORT
+=======================================================
+
+Selected Model: Random Forest
+Dataset: Validation sample (3000 records)
+Method: Permutation Importance
+Scoring Metric: F1 Score
+
+                  Feature  Importance Mean  Importance Std
+           market_segment         0.136158        0.009416
+                lead_time         0.108627        0.005216
+total_of_special_requests         0.077279        0.004432
+                      adr         0.037420        0.005599
+                    hotel         0.024757        0.002601
+   previous_cancellations         0.017671        0.001729
+             deposit_type         0.013348        0.002033
+                   adults         0.009150        0.005399
+                 children         0.002278        0.003453
+
+Interpretation:
+Features with larger positive importance values had a greater impact on the model's F1 score when their values were shuffled.
+Importance measures predictive contribution, not causation.

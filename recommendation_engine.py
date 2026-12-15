@@ -1,86 +1,219 @@
-def generate_recommendations(booking, cancellation_probability, language="en"):
-    """Return practical, rule-based booking actions in English or Arabic.
 
-    cancellation_probability is expected as a fraction between 0 and 1.
-    These are decision-support suggestions, not guarantees.
+from typing import Dict, List, Any
+
+
+def classify_risk(probability: float) -> str:
     """
-    probability = float(cancellation_probability)
-    probability = min(max(probability, 0.0), 1.0)
-    is_ar = str(language).lower().startswith("ar")
+    Classify cancellation risk using the predicted probability.
+    """
 
-    if probability < 0.35:
-        risk = "مخاطر منخفضة" if is_ar else "Low"
-    elif probability < 0.65:
-        risk = "مخاطر متوسطة" if is_ar else "Medium"
-    else:
-        risk = "مخاطر مرتفعة" if is_ar else "High"
-
-    recommendations = []
-
-    deposit = str(booking.get("deposit_type", "")).strip().lower()
-    lead_time = float(booking.get("lead_time", 0) or 0)
-    previous_cancellations = int(booking.get("previous_cancellations", 0) or 0)
-    special_requests = int(booking.get("total_of_special_requests", 0) or 0)
-    market_segment = str(booking.get("market_segment", "")).strip().lower()
+    probability = max(0.0, min(1.0, float(probability)))
 
     if probability >= 0.65:
-        recommendations.append(
-            "تواصل مع الضيف لتأكيد نية الوصول وتفاصيل الحجز." if is_ar
-            else "Contact the guest to reconfirm arrival intent and booking details."
-        )
-        recommendations.append(
-            "راجع سياسة الضمان أو العربون بما يتوافق مع سياسة الفندق." if is_ar
-            else "Review guarantee or deposit options in line with hotel policy."
-        )
-    elif probability >= 0.35:
-        recommendations.append(
-            "أرسل رسالة تذكير قبل موعد الوصول واطلب تأكيد الحجز." if is_ar
-            else "Send a reminder before arrival and request booking confirmation."
-        )
+        return "High"
+
+    if probability >= 0.35:
+        return "Medium"
+
+    return "Low"
+
+
+def generate_recommendations(
+    booking_data: Dict[str, Any],
+    probability: float,
+    language: str = "en"
+) -> Dict[str, Any]:
+    """
+    Generate practical recommendations based on the model prediction
+    and booking information.
+
+    Args:
+        booking_data: Dictionary containing booking features.
+        probability: Predicted cancellation probability (0 to 1).
+        language: "en" for English or "ar" for Arabic.
+
+    Returns:
+        Dictionary containing risk level, probability and recommendations.
+    """
+
+    probability = max(0.0, min(1.0, float(probability)))
+
+    risk_level = classify_risk(probability)
+
+    is_arabic = language.lower().startswith("ar")
+
+    recommendations: List[str] = []
+
+    lead_time = float(booking_data.get("lead_time", 0) or 0)
+    previous_cancellations = float(
+        booking_data.get("previous_cancellations", 0) or 0
+    )
+    deposit_type = str(
+        booking_data.get("deposit_type", "")
+    ).strip().lower()
+
+    special_requests = float(
+        booking_data.get("total_of_special_requests", 0) or 0
+    )
+
+    # General recommendations based on predicted risk.
+    if risk_level == "High":
+        if is_arabic:
+            recommendations.extend([
+                "مراجعة الحجز يدويًا قبل اتخاذ أي قرار.",
+                "التواصل مع العميل لتأكيد تفاصيل الحجز وموعد الوصول.",
+                "متابعة الحجز قبل تاريخ الوصول.",
+                "تطبيق سياسة ضمان الحجز المعتمدة في الفندق."
+            ])
+        else:
+            recommendations.extend([
+                "Manually review the booking before making a decision.",
+                "Contact the guest to confirm booking and arrival details.",
+                "Follow up on the reservation before the arrival date.",
+                "Apply the hotel's approved booking guarantee policy."
+            ])
+
+    elif risk_level == "Medium":
+        if is_arabic:
+            recommendations.extend([
+                "إرسال رسالة تأكيد للعميل.",
+                "متابعة حالة الحجز قبل موعد الوصول.",
+                "التأكد من وضوح شروط الإلغاء."
+            ])
+        else:
+            recommendations.extend([
+                "Send a booking confirmation message to the guest.",
+                "Monitor the reservation before the arrival date.",
+                "Make sure the cancellation policy is clearly communicated."
+            ])
+
     else:
-        recommendations.append(
-            "حافظ على التواصل المعتاد مع الضيف وأرسل تفاصيل الوصول." if is_ar
-            else "Maintain normal guest communication and share arrival details."
-        )
+        if is_arabic:
+            recommendations.extend([
+                "الاستمرار في إجراءات الحجز المعتادة.",
+                "إرسال تفاصيل الحجز وموعد الوصول للعميل."
+            ])
+        else:
+            recommendations.extend([
+                "Continue with the standard booking process.",
+                "Send the guest their booking and arrival details."
+            ])
+
+    # Additional recommendations based on booking attributes.
+    if previous_cancellations > 0:
+        if is_arabic:
+            recommendations.append(
+                "توجد إلغاءات سابقة مسجلة؛ يُفضل مراجعة سجل الحجوزات."
+            )
+        else:
+            recommendations.append(
+                "Previous cancellations are recorded; review the booking history."
+            )
 
     if lead_time >= 90:
-        recommendations.append(
-            "بما أن الحجز مبكر، أرسل تذكيراً إضافياً قبل الوصول." if is_ar
-            else "Because the booking was made well in advance, schedule an additional pre-arrival reminder."
-        )
+        if is_arabic:
+            recommendations.append(
+                "الحجز تم قبل الوصول بفترة طويلة؛ يُفضل إرسال تذكير قبل الوصول."
+            )
+        else:
+            recommendations.append(
+                "The booking has a long lead time; send a reminder before arrival."
+            )
 
-    if previous_cancellations > 0:
-        recommendations.append(
-            "راجع سجل الإلغاءات السابقة عند تحديد مستوى المتابعة." if is_ar
-            else "Consider the guest's previous cancellation history when prioritizing follow-up."
-        )
-
-    if "non refund" in deposit or "non_refund" in deposit:
-        recommendations.append(
-            "تأكد من وضوح شروط الحجز غير القابل للاسترداد للضيف." if is_ar
-            else "Ensure the non-refundable booking terms are clearly communicated to the guest."
-        )
+    if deposit_type in ["no deposit", "no_deposit"]:
+        if is_arabic:
+            recommendations.append(
+                "الحجز بدون عربون؛ راجع سياسة ضمان الحجز المتبعة في الفندق."
+            )
+        else:
+            recommendations.append(
+                "No deposit is recorded; review the hotel's booking guarantee policy."
+            )
 
     if special_requests > 0:
-        recommendations.append(
-            "أكد تلبية الطلبات الخاصة لتقليل أي أسباب محتملة لعدم الحضور." if is_ar
-            else "Confirm the special requests to reduce avoidable guest dissatisfaction."
-        )
+        if is_arabic:
+            recommendations.append(
+                "راجع الطلبات الخاصة وتأكد من إمكانية تلبيتها."
+            )
+        else:
+            recommendations.append(
+                "Review the guest's special requests and confirm their availability."
+            )
 
-    if "online" in market_segment:
-        recommendations.append(
-            "استخدم قناة الحجز الأصلية لإرسال التحديثات والتأكيدات." if is_ar
-            else "Use the original online booking channel for updates and confirmations."
-        )
+    # Remove duplicate recommendations while preserving order.
+    recommendations = list(dict.fromkeys(recommendations))
+
+    if is_arabic:
+        risk_labels = {
+            "Low": "منخفض",
+            "Medium": "متوسط",
+            "High": "مرتفع"
+        }
+
+        return {
+            "risk_level": risk_level,
+            "risk_label": risk_labels[risk_level],
+            "cancellation_probability": round(probability * 100, 2),
+            "recommendations": recommendations,
+            "model": "Random Forest",
+            "disclaimer": (
+                "هذه التوصيات أداة مساعدة لاتخاذ القرار "
+                "وليست ضمانًا لحدوث الإلغاء."
+            )
+        }
 
     return {
-        "risk_label": risk,
+        "risk_level": risk_level,
+        "risk_label": risk_level,
         "cancellation_probability": round(probability * 100, 2),
-        "model": "Tuned Random Forest",
         "recommendations": recommendations,
+        "model": "Random Forest",
         "disclaimer": (
-            "التوصيات مساعدة لاتخاذ القرار ولا تمثل ضماناً لنتيجة الحجز."
-            if is_ar else
-            "Recommendations support staff decisions and do not guarantee a booking outcome."
+            "These recommendations support decision-making "
+            "and do not guarantee that a cancellation will occur."
         )
     }
+
+
+if __name__ == "__main__":
+    sample_booking = {
+        "hotel": "Resort Hotel",
+        "lead_time": 120,
+        "adults": 2,
+        "children": 0,
+        "previous_cancellations": 1,
+        "market_segment": "Online TA",
+        "deposit_type": "No Deposit",
+        "adr": 120.0,
+        "total_of_special_requests": 1
+    }
+
+    sample_probability = 0.78
+
+    result = generate_recommendations(
+        sample_booking,
+        sample_probability,
+        language="en"
+    )
+
+    print("=" * 55)
+    print("HOTEL RISK MANAGER")
+    print("RECOMMENDATION ENGINE")
+    print("=" * 55)
+
+    print(f"\nRisk Level: {result['risk_label']}")
+    print(
+        "Cancellation Probability: "
+        f"{result['cancellation_probability']}%"
+    )
+
+    print("\nRECOMMENDATIONS")
+    print("-" * 55)
+
+    for index, recommendation in enumerate(
+        result["recommendations"], start=1
+    ):
+        print(f"{index}. {recommendation}")
+
+    print("\n" + result["disclaimer"])
+    print("\nRECOMMENDATION ENGINE COMPLETED SUCCESSFULLY")

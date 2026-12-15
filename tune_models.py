@@ -1,23 +1,17 @@
 
-import pandas as pd
+from pathlib import Path
 import time
 import joblib
+import pandas as pd
+import numpy as np
 
-from sklearn.model_selection import (
-    train_test_split,
-    StratifiedKFold,
-    RandomizedSearchCV,
-    GridSearchCV
-)
-
+from sklearn.model_selection import train_test_split, RandomizedSearchCV, StratifiedKFold
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.impute import SimpleImputer
-
-from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
-
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
@@ -26,10 +20,12 @@ from sklearn.metrics import (
     roc_auc_score
 )
 
-# 1. Load data
-data = pd.read_csv("hotel_cleaned.csv")
+BASE = Path(__file__).resolve().parent
+DATA_PATH = BASE / "hotel_cleaned.csv"
 
-features = [
+TARGET = "is_canceled"
+
+FEATURES = [
     "hotel",
     "lead_time",
     "adults",
@@ -41,190 +37,254 @@ features = [
     "total_of_special_requests"
 ]
 
-X = data[features]
-y = data["is_canceled"]
+RANDOM_STATE = 42
 
-numeric_features = [
-    "lead_time",
-    "adults",
-    "children",
-    "previous_cancellations",
-    "adr",
-    "total_of_special_requests"
-]
 
-categorical_features = [
-    "hotel",
-    "market_segment",
-    "deposit_type"
-]
+def load_data():
+    if not DATA_PATH.exists():
+        raise FileNotFoundError(f"Dataset not found: {DATA_PATH}")
 
-# 2. Split data
-X_train, X_temp, y_train, y_temp = train_test_split(
-    X, y,
-    test_size=0.30,
-    random_state=42,
-    stratify=y
-)
+    df = pd.read_csv(DATA_PATH)
 
-X_val, X_test, y_val, y_test = train_test_split(
-    X_temp, y_temp,
-    test_size=0.50,
-    random_state=42,
-    stratify=y_temp
-)
+    required = FEATURES + [TARGET]
+    missing = [col for col in required if col not in df.columns]
 
-# 3. Preprocessing
-numeric_pipeline = Pipeline([
-    ("imputer", SimpleImputer(strategy="median")),
-    ("scaler", StandardScaler())
-])
+    if missing:
+        raise ValueError(f"Missing columns: {missing}")
 
-categorical_pipeline = Pipeline([
-    ("imputer", SimpleImputer(strategy="most_frequent")),
-    ("encoder", OneHotEncoder(handle_unknown="ignore"))
-])
+    df = df[required].dropna(subset=[TARGET]).copy()
 
-preprocessor = ColumnTransformer([
-    ("numeric", numeric_pipeline, numeric_features),
-    ("categorical", categorical_pipeline, categorical_features)
-])
+    X = df[FEATURES]
+    y = df[TARGET].astype(int)
 
-# 4. Cross validation
-cv = StratifiedKFold(
-    n_splits=3,
-    shuffle=True,
-    random_state=42
-)
+    if not set(y.unique()).issubset({0, 1}):
+        raise ValueError("Target must contain only 0 and 1.")
 
-results = []
+    return X, y
 
-# 5. Tune Random Forest
-print("\n===== RANDOM FOREST TUNING =====")
 
-rf_pipeline = Pipeline([
-    ("preprocessing", preprocessor),
-    ("model", RandomForestClassifier(
-        random_state=42,
-        n_jobs=1
-    ))
-])
+def split_data(X, y):
+    X_train, X_temp, y_train, y_temp = train_test_split(
+        X, y,
+        test_size=0.30,
+        random_state=RANDOM_STATE,
+        stratify=y
+    )
 
-rf_params = {
-    "model__n_estimators": [150, 250, 350],
-    "model__max_depth": [None, 10, 20, 30],
-    "model__min_samples_split": [2, 5, 10],
-    "model__min_samples_leaf": [1, 2, 4],
-    "model__max_features": ["sqrt", 0.8],
-    "model__class_weight": ["balanced", "balanced_subsample"]
-}
+    X_val, X_test, y_val, y_test = train_test_split(
+        X_temp, y_temp,
+        test_size=0.50,
+        random_state=RANDOM_STATE,
+        stratify=y_temp
+    )
 
-rf_search = RandomizedSearchCV(
-    rf_pipeline,
-    param_distributions=rf_params,
-    n_iter=12,
-    scoring="f1",
-    cv=cv,
-    random_state=42,
-    n_jobs=-1,
-    verbose=1
-)
+    return X_train, X_val, X_test, y_train, y_val, y_test
 
-start = time.time()
-rf_search.fit(X_train, y_train)
-rf_time = time.time() - start
 
-best_rf = rf_search.best_estimator_
+def build_pipeline(X):
+    numeric_features = X.select_dtypes(
+        include=["int64", "float64"]
+    ).columns.tolist()
 
-print("\nBest Random Forest Parameters:")
-print(rf_search.best_params_)
-print("Best CV F1:", rf_search.best_score_)
-print("Tuning Time:", round(rf_time, 2))
+    categorical_features = [
+        col for col in FEATURES if col not in numeric_features
+    ]
 
-# 6. Tune Logistic Regression
-print("\n===== LOGISTIC REGRESSION TUNING =====")
+    numeric_pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler())
+    ])
 
-lr_pipeline = Pipeline([
-    ("preprocessing", preprocessor),
-    ("model", LogisticRegression(
-        max_iter=1500,
-        class_weight="balanced"
-    ))
-])
+    categorical_pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("encoder", OneHotEncoder(handle_unknown="ignore"))
+    ])
 
-lr_params = {
-    "model__C": [0.01, 0.1, 1, 5, 10, 20]
-}
+    preprocessor = ColumnTransformer([
+        ("num", numeric_pipeline, numeric_features),
+        ("cat", categorical_pipeline, categorical_features)
+    ])
 
-lr_search = GridSearchCV(
-    lr_pipeline,
-    param_grid=lr_params,
-    scoring="f1",
-    cv=cv,
-    n_jobs=-1,
-    verbose=1
-)
+    return preprocessor
 
-start = time.time()
-lr_search.fit(X_train, y_train)
-lr_time = time.time() - start
 
-best_lr = lr_search.best_estimator_
+def evaluate_model(model, X, y):
+    predictions = model.predict(X)
+    probabilities = model.predict_proba(X)[:, 1]
 
-print("\nBest Logistic Regression Parameters:")
-print(lr_search.best_params_)
-print("Best CV F1:", lr_search.best_score_)
-print("Tuning Time:", round(lr_time, 2))
-
-# 7. Validation evaluation
-print("\n===== VALIDATION RESULTS =====")
-
-best_models = {
-    "Tuned Random Forest": best_rf,
-    "Tuned Logistic Regression": best_lr
-}
-
-for name, model in best_models.items():
-
-    predictions = model.predict(X_val)
-    probabilities = model.predict_proba(X_val)[:, 1]
-
-    metrics = {
-        "Model": name,
-        "Accuracy": accuracy_score(y_val, predictions),
+    return {
+        "Accuracy": accuracy_score(y, predictions),
         "Precision": precision_score(
-            y_val, predictions, zero_division=0
+            y, predictions, zero_division=0
         ),
         "Recall": recall_score(
-            y_val, predictions, zero_division=0
+            y, predictions, zero_division=0
         ),
         "F1 Score": f1_score(
-            y_val, predictions, zero_division=0
+            y, predictions, zero_division=0
         ),
-        "ROC AUC": roc_auc_score(y_val, probabilities)
+        "ROC AUC": roc_auc_score(y, probabilities)
     }
 
-    results.append(metrics)
 
-    print("\n", name)
-    for key, value in metrics.items():
-        if key != "Model":
-            print(f"{key}: {value:.4f}")
+def main():
+    print("=" * 65)
+    print("HOTEL RISK MANAGER")
+    print("HYPERPARAMETER TUNING")
+    print("=" * 65)
 
-# 8. Save comparison
-results_df = pd.DataFrame(results)
+    X, y = load_data()
 
-results_df.to_csv(
-    "tuned_model_comparison.csv",
-    index=False
-)
+    X_train, X_val, X_test, y_train, y_val, y_test = split_data(X, y)
 
-# 9. Save tuned models
-joblib.dump(best_rf, "tuned_random_forest.pkl")
-joblib.dump(best_lr, "tuned_logistic_regression.pkl")
+    print(f"\nDataset records: {len(X):,}")
+    print(f"Training records: {len(X_train):,}")
+    print(f"Validation records: {len(X_val):,}")
+    print(f"Test records: {len(X_test):,}")
 
-print("\n===== FINAL VALIDATION COMPARISON =====")
-print(results_df.to_string(index=False))
+    print("\nTest data will not be used during tuning.")
 
-print("\nTuning completed successfully!")
-print("Test dataset has NOT been used.")
+    preprocessor = build_pipeline(X_train)
+
+    random_forest_pipeline = Pipeline([
+        ("preprocessor", preprocessor),
+        ("model", RandomForestClassifier(
+            random_state=RANDOM_STATE,
+            n_jobs=-1,
+            class_weight="balanced"
+        ))
+    ])
+
+    logistic_pipeline = Pipeline([
+        ("preprocessor", preprocessor),
+        ("model", LogisticRegression(
+            max_iter=2000,
+            random_state=RANDOM_STATE,
+            class_weight="balanced"
+        ))
+    ])
+
+    rf_parameters = {
+        "model__n_estimators": [100, 150, 200, 300],
+        "model__max_depth": [10, 15, 20, 25, None],
+        "model__min_samples_split": [2, 5, 10],
+        "model__min_samples_leaf": [1, 2, 4],
+        "model__max_features": ["sqrt", "log2"],
+    }
+
+    lr_parameters = {
+        "model__C": [0.01, 0.1, 1, 5, 10],
+        "model__solver": ["lbfgs"],
+    }
+
+    cv = StratifiedKFold(
+        n_splits=3,
+        shuffle=True,
+        random_state=RANDOM_STATE
+    )
+
+    results = []
+    tuned_models = {}
+
+    searches = [
+        (
+            "Random Forest",
+            random_forest_pipeline,
+            rf_parameters,
+            15
+        ),
+        (
+            "Logistic Regression",
+            logistic_pipeline,
+            lr_parameters,
+            5
+        )
+    ]
+
+    for name, pipeline, parameters, iterations in searches:
+        print("\n" + "=" * 65)
+        print(f"Tuning {name}...")
+        print("=" * 65)
+
+        start = time.time()
+
+        search = RandomizedSearchCV(
+            estimator=pipeline,
+            param_distributions=parameters,
+            n_iter=iterations,
+            scoring="f1",
+            cv=cv,
+            random_state=RANDOM_STATE,
+            n_jobs=-1,
+            verbose=1,
+            refit=True
+        )
+
+        search.fit(X_train, y_train)
+
+        elapsed = time.time() - start
+
+        best_model = search.best_estimator_
+        metrics = evaluate_model(best_model, X_val, y_val)
+
+        tuned_models[name] = best_model
+
+        row = {
+            "Model": name,
+            **metrics,
+            "CV F1 Mean": search.best_score_,
+            "Training Time": elapsed,
+            "Best Parameters": str(search.best_params_)
+        }
+
+        results.append(row)
+
+        print(f"\nBest CV F1: {search.best_score_:.4f}")
+        print(f"Validation Accuracy: {metrics['Accuracy']:.4f}")
+        print(f"Validation Precision: {metrics['Precision']:.4f}")
+        print(f"Validation Recall: {metrics['Recall']:.4f}")
+        print(f"Validation F1: {metrics['F1 Score']:.4f}")
+        print(f"Validation ROC AUC: {metrics['ROC AUC']:.4f}")
+        print(f"Time: {elapsed:.2f} seconds")
+        print(f"Best Parameters: {search.best_params_}")
+
+    results_df = pd.DataFrame(results)
+    results_df = results_df.sort_values(
+        by="F1 Score",
+        ascending=False
+    )
+
+    output_csv = BASE / "tuned_model_comparison.csv"
+    output_models = BASE / "tuned_models.joblib"
+
+    results_df.to_csv(output_csv, index=False)
+
+    joblib.dump(tuned_models, output_models, compress=3)
+
+    print("\n" + "=" * 75)
+    print("TUNED MODEL COMPARISON")
+    print("=" * 75)
+
+    display_columns = [
+        "Model",
+        "Accuracy",
+        "Precision",
+        "Recall",
+        "F1 Score",
+        "ROC AUC",
+        "CV F1 Mean",
+        "Training Time"
+    ]
+
+    print(results_df[display_columns].to_string(index=False))
+
+    print("\nSaved:")
+    print("- tuned_model_comparison.csv")
+    print("- tuned_models.joblib")
+
+    print("\nTest dataset was not used.")
+    print("\nHYPERPARAMETER TUNING COMPLETED SUCCESSFULLY")
+
+
+if __name__ == "__main__":
+    main()
