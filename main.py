@@ -756,7 +756,43 @@ def format_percentage(value, fallback):
 
 
 metrics_df = load_csv(str(METRICS_PATH))
-importance_df = load_csv(str(IMPORTANCE_PATH))
+
+# Generate feature-importance artifacts automatically when the CSV is missing.
+explainability_error = None
+importance_df = None
+
+if not IMPORTANCE_PATH.exists():
+    try:
+        with st.spinner("Generating Feature Importance report..."):
+            explainability_run = subprocess.run(
+                [sys.executable, str(BASE / "explainability.py")],
+                cwd=str(BASE),
+                capture_output=True,
+                text=True,
+                timeout=600,
+                check=False
+            )
+
+        if explainability_run.returncode != 0:
+            explainability_error = (
+                explainability_run.stderr.strip()
+                or explainability_run.stdout.strip()
+                or "Explainability script exited with an unknown error."
+            )
+
+    except Exception as error:
+        explainability_error = str(error)
+
+if IMPORTANCE_PATH.exists():
+    try:
+        # Read directly to avoid returning a stale cached None value.
+        importance_df = pd.read_csv(IMPORTANCE_PATH)
+        if importance_df.empty:
+            importance_df = None
+    except Exception as error:
+        explainability_error = str(error)
+        importance_df = None
+
 # Generate monitoring artifacts automatically when they are missing.
 monitoring_error = None
 monitoring_required_files = [
@@ -1669,6 +1705,7 @@ elif page == t["performance"]:
                 if str(column).strip().lower()
                 in [
                     "importance",
+                    "importance mean",
                     "mean importance",
                     "mean_importance",
                     "importance_mean"
@@ -1737,6 +1774,9 @@ elif page == t["performance"]:
                 plt.close(fig)
 
     else:
+        if explainability_error:
+            st.error("Feature Importance generation failed.")
+            st.code(explainability_error, language="text")
         st.info(t["run_explainability"])
 
     st.markdown("---")
