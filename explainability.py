@@ -1,13 +1,13 @@
 
 import pandas as pd
 import joblib
-import matplotlib.pyplot as plt
+import matplotlib.pyplot as plt\nfrom pathlib import Path
 
 from sklearn.model_selection import train_test_split
 from sklearn.inspection import permutation_importance
 
-DATA_FILE = "hotel_cleaned.csv"
-MODEL_FILE = "tuned_random_forest.pkl"
+BASE = Path(__file__).resolve().parent\nDATA_FILE = BASE / "hotel_cleaned.csv"
+MODEL_FILE = BASE / "tuned_random_forest.pkl.gz"
 
 df = pd.read_csv(DATA_FILE)
 
@@ -73,7 +73,7 @@ print(importance_df.to_string(index=False))
 
 # Save results
 importance_df.to_csv(
-    "feature_importance.csv",
+    BASE / "feature_importance.csv",
     index=False
 )
 
@@ -92,8 +92,8 @@ plt.title("Feature Importance - Tuned Random Forest")
 plt.gca().invert_yaxis()
 
 plt.tight_layout()
-plt.savefig("feature_importance.png", dpi=300)
-plt.show()
+plt.savefig(BASE / "feature_importance.png", dpi=300)
+plt.close()
 
 print("\nExplainability completed successfully!")
 print("Saved: feature_importance.csv")
