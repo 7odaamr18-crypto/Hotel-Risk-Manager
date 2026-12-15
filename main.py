@@ -3,6 +3,8 @@ import streamlit as st
 import pandas as pd
 import joblib
 import matplotlib.pyplot as plt
+import subprocess
+import sys
 from pathlib import Path
 from html import escape
 import uuid
@@ -755,7 +757,45 @@ def format_percentage(value, fallback):
 
 metrics_df = load_csv(str(METRICS_PATH))
 importance_df = load_csv(str(IMPORTANCE_PATH))
+# Generate monitoring artifacts automatically when they are missing.
+monitoring_error = None
+monitoring_required_files = [
+    MONITORING_PATH,
+    MONITORING_IMAGE,
+    MONITORING_SUMMARY
+]
+
+if not all(path.exists() for path in monitoring_required_files):
+    try:
+        with st.spinner("Generating model monitoring reports..."):
+            monitoring_run = subprocess.run(
+                [sys.executable, str(BASE / "monitoring.py")],
+                cwd=str(BASE),
+                capture_output=True,
+                text=True,
+                timeout=300,
+                check=False
+            )
+
+        if monitoring_run.returncode != 0:
+            monitoring_error = (
+                monitoring_run.stderr.strip()
+                or monitoring_run.stdout.strip()
+                or "Monitoring script exited with an unknown error."
+            )
+
+    except Exception as error:
+        monitoring_error = str(error)
+
 monitoring_df = load_csv(str(MONITORING_PATH))
+
+# Reload directly after generation so Streamlit's CSV cache cannot return None.
+if MONITORING_PATH.exists():
+    try:
+        monitoring_df = pd.read_csv(MONITORING_PATH)
+    except Exception as error:
+        monitoring_error = str(error)
+        monitoring_df = None
 
 accuracy_value = get_metric_value(
     metrics_df,
@@ -1728,6 +1768,10 @@ elif page == t["monitoring"]:
         t["monitoring_title"],
         t["monitoring_subtitle"]
     )
+
+    if monitoring_error:
+        st.error("Monitoring report generation failed.")
+        st.code(monitoring_error, language="text")
 
     if monitoring_df is None or monitoring_df.empty:
 
