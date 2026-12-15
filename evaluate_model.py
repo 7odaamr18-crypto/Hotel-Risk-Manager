@@ -1,7 +1,7 @@
 
 import pandas as pd
 import joblib
-import matplotlib.pyplot as plt
+import matplotlib.pyplot as plt\nfrom pathlib import Path
 
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
@@ -14,8 +14,8 @@ from sklearn.metrics import (
     ConfusionMatrixDisplay
 )
 
-DATA_FILE = "hotel_cleaned.csv"
-MODEL_FILE = "tuned_random_forest.pkl"
+BASE = Path(__file__).resolve().parent\nDATA_FILE = BASE / "hotel_cleaned.csv"
+MODEL_FILE = BASE / "tuned_random_forest.pkl.gz"
 
 df = pd.read_csv(DATA_FILE)
 
@@ -80,7 +80,7 @@ report = classification_report(
 print("\n========== CLASSIFICATION REPORT ==========")
 print(report)
 
-with open("test_classification_report.txt", "w") as file:
+with open(BASE / "test_classification_report.txt", "w") as file:
     file.write(report)
 
 # Confusion Matrix
@@ -93,12 +93,12 @@ display = ConfusionMatrixDisplay.from_predictions(
 
 plt.title("Tuned Random Forest - Test Confusion Matrix")
 plt.tight_layout()
-plt.savefig("test_confusion_matrix.png", dpi=300)
-plt.show()
+plt.savefig(BASE / "test_confusion_matrix.png", dpi=300)
+plt.close()
 
 # Save metrics
 pd.DataFrame([metrics]).to_csv(
-    "test_metrics.csv",
+    BASE / "test_metrics.csv",
     index=False
 )
 
