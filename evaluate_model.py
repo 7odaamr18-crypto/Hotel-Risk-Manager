@@ -1,7 +1,8 @@
 
 import pandas as pd
 import joblib
-import matplotlib.pyplot as plt\nfrom pathlib import Path
+import matplotlib.pyplot as plt
+from pathlib import Path
 
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
@@ -14,7 +15,8 @@ from sklearn.metrics import (
     ConfusionMatrixDisplay
 )
 
-BASE = Path(__file__).resolve().parent\nDATA_FILE = BASE / "hotel_cleaned.csv"
+BASE = Path(__file__).resolve().parent
+DATA_FILE = BASE / "hotel_cleaned.csv"
 MODEL_FILE = BASE / "tuned_random_forest.pkl.gz"
 
 df = pd.read_csv(DATA_FILE)
