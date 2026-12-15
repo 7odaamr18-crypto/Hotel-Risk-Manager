@@ -1,18 +1,15 @@
+
 import streamlit as st
 import pandas as pd
 import joblib
-import shap
 import matplotlib.pyplot as plt
 from pathlib import Path
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import (
-    accuracy_score, precision_score, recall_score, f1_score,
-    confusion_matrix, classification_report, roc_auc_score
-)
+from html import escape
+import uuid
 
-# ==========================================
-# PAGE SETTINGS
-# ==========================================
+# =========================================================
+# 1. PAGE CONFIGURATION
+# =========================================================
 
 st.set_page_config(
     page_title="Hotel Risk Manager",
@@ -21,37 +18,76 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-BASE = Path(__file__).parent
-MODEL_PATH = BASE / "tuned_random_forest.pkl.gz"
+BASE = Path(__file__).resolve().parent
+ASSETS = BASE / "assets"
 
-# ==========================================
-# TRANSLATIONS
-# ==========================================
+MODEL_PATH = BASE / "tuned_models.joblib"
+METRICS_PATH = BASE / "final_test_metrics.csv"
+IMPORTANCE_PATH = BASE / "feature_importance.csv"
+CONFUSION_PATH = BASE / "test_confusion_matrix.png"
+CLASSIFICATION_PATH = BASE / "test_classification_report.txt"
+
+MONITORING_PATH = BASE / "monitoring_report.csv"
+MONITORING_IMAGE = BASE / "monitoring_dashboard.png"
+MONITORING_SUMMARY = BASE / "monitoring_summary.txt"
+
+REPORT_PATHS = [
+    BASE / "Hotel_Risk_Manager_Report.pdf",
+    BASE / "hotel_risk_report.pdf",
+    BASE / "Hotel_Risk_Report.pdf",
+    BASE / "report.pdf"
+]
+
+FEATURES = [
+    "hotel",
+    "lead_time",
+    "adults",
+    "children",
+    "previous_cancellations",
+    "market_segment",
+    "deposit_type",
+    "adr",
+    "total_of_special_requests"
+]
+
+# =========================================================
+# 2. TRANSLATIONS
+# =========================================================
 
 T = {
     "English": {
-        "menu": "MAIN MENU",
+        "brand": "HOTEL RISK MANAGER",
+        "tagline": "INTELLIGENT HOTEL ANALYTICS",
+        "menu": "WORKSPACE",
         "dashboard": "Dashboard",
-        "predict": "Predict Cancellation",
+        "predict": "Booking Prediction",
         "performance": "Model Performance",
+        "monitoring": "Model Monitoring",
         "about": "About Project",
-        "language": "Language / اللغة",
-        "status": "SYSTEM STATUS",
-        "ready": "AI Model Ready",
-        "title": "HOTEL RISK MANAGER",
-        "subtitle": "Intelligent Hotel Booking Cancellation Prediction",
+        "system": "SYSTEM STATUS",
+        "online": "Model Online",
         "overview": "Business Overview",
         "records": "Cleaned Records",
         "accuracy": "Model Accuracy",
         "f1": "F1 Score",
-        "model": "Final Model",
-        "welcome": "Welcome to your intelligent hotel management platform.",
+        "active_model": "Active Model",
+        "hero_title": "Hotel Risk Intelligence",
+        "hero_subtitle": "Predict booking cancellations and make smarter business decisions.",
         "objective": "Project Objective",
-        "objective_text": "Predict hotel booking cancellations using machine learning and historical booking data.",
-        "explore": "Explore the System",
-        "predict_title": "Booking Risk Analysis",
-        "predict_desc": "Enter booking information to estimate its cancellation risk.",
-        "booking": "BOOKING INFORMATION",
+        "objective_text": "An intelligent machine learning platform designed to estimate hotel booking cancellation risk using historical booking data.",
+        "quick_actions": "Explore Your Workspace",
+        "predict_desc": "Analyze an individual booking and estimate its cancellation probability.",
+        "performance_desc": "Review final evaluation results and model explainability.",
+        "monitoring_desc": "Monitor feature distribution changes and prediction behavior.",
+        "booking_title": "Booking Risk Analysis",
+        "booking_subtitle": "Enter guest and booking details to generate a cancellation risk assessment.",
+        "guest_info": "GUEST INFORMATION",
+        "booking_info": "BOOKING DETAILS",
+        "guest_name": "Guest Name",
+        "booking_id": "Booking ID",
+        "email": "Email Address",
+        "phone": "Phone Number",
+        "booking_status": "Booking Status",
         "hotel": "Hotel Type",
         "lead": "Days Before Arrival",
         "adults": "Number of Adults",
@@ -62,74 +98,105 @@ T = {
         "deposit": "Deposit Type",
         "requests": "Special Requests",
         "analyze": "ANALYZE BOOKING",
-        "results": "PREDICTION RESULTS",
+        "results": "Prediction Results",
         "cancel": "Cancellation Probability",
         "no_cancel": "No Cancellation Probability",
-        "risk": "Risk Assessment",
-        "high": "The model predicts that this booking may be canceled.",
-        "low": "The model predicts that this booking may not be canceled.",
-        "estimate": "These probabilities are estimates, not guarantees.",
-        "summary": "Booking Summary",
+        "risk": "Risk Classification",
+        "high": "High Risk",
+        "medium": "Medium Risk",
+        "low": "Low Risk",
+        "high_message": "This booking has a high estimated cancellation risk.",
+        "medium_message": "This booking requires additional attention.",
+        "low_message": "This booking has a relatively low estimated cancellation risk.",
+        "estimate": "Predictions are estimates and are not guarantees of future outcomes.",
+        "summary": "Booking & Guest Summary",
+        "recommendations": "Business Recommendations",
+        "why": "Model Explainability",
+        "importance": "Feature Importance",
         "performance_title": "Model Performance",
-        "performance_desc": "Final tuned Random Forest evaluation results.",
+        "performance_subtitle": "Final tuned Random Forest evaluation on the held-out test set.",
         "precision": "Precision",
         "recall": "Recall",
+        "roc": "ROC AUC",
         "matrix": "Confusion Matrix",
-        "importance": "Feature Importance",
-        "report": "Classification Report",
+        "classification": "Classification Report",
+        "monitoring_title": "Model Monitoring",
+        "monitoring_subtitle": "Track changes in booking data and model behavior.",
+        "drift": "Data Drift Report",
+        "monitoring_mode": "Monitoring Summary",
+        "monitoring_chart": "Monitoring Dashboard",
         "about_title": "About The Project",
-        "about_desc": "An intelligent machine learning solution for hotel booking risk.",
-        "description": "Project Description",
-        "description_text": "This system analyzes booking details and predicts the probability of cancellation.",
+        "about_subtitle": "A machine learning solution for intelligent hotel booking risk management.",
+        "description": "Project Overview",
+        "description_text": "Hotel Risk Manager analyzes booking information and estimates cancellation probability to support better operational decisions.",
         "workflow": "Project Workflow",
-        "technologies": "Technologies Used",
         "models": "Machine Learning Models",
-        "footer": "HOTEL RISK MANAGER | MACHINE LEARNING PROJECT",
-        "not_found": "File not found.",
-        "select_hotel": ["Resort Hotel", "City Hotel"],
+        "technologies": "Technology Stack",
+        "developers": "Meet The Developers",
+        "developers_desc": "The team behind Hotel Risk Manager.",
+        "mahmoud_bio": "Mahmoud Amr is a third-year Computer Science student at the Egyptian Chinese University, interested in software development and machine learning.",
+        "tarek_bio": "Tarek Ahmed is a third-year Computer Science student at the Egyptian Chinese University, interested in technology and practical software solutions.",
+        "mazen_bio": "Mazen Arafat is a third-year Computer Science student at the Egyptian Chinese University.",
+        "download_report": "Download Project PDF Report",
+        "report_caption": "Download the complete technical project report.",
+        "no_report": "PDF report not found. Check that the generated report is in the project folder.",
+        "no_data": "No data available.",
+        "no_recommendations": "No recommendations available.",
+        "drift_note": "Current monitoring uses a validation sample for demonstration. It is not a live production data feed.",
+        "global_note": "Global feature importance describes the model overall. It does not independently explain an individual prediction.",
+        "run_explainability": "Run explainability.py to generate feature importance.",
+        "run_monitoring": "Run monitoring.py to generate monitoring reports.",
+        "run_classification": "Classification report file was not found.",
+        "run_confusion": "Confusion matrix image was not found.",
+        "model_error": "Could not load the trained model.",
+        "prediction_error": "Prediction failed. Check the model and input features.",
+        "recommendation_error": "Recommendation engine is currently unavailable.",
+        "risk_distribution": "Risk Level Guide",
+        "hotel_options": ["Resort Hotel", "City Hotel"],
         "segments": ["Direct", "Corporate", "Online TA", "Offline TA/TO", "Complementary", "Groups", "Aviation", "Undefined"],
         "deposits": ["No Deposit", "Non Refund", "Refundable"],
-        "roc": "ROC AUC",
-        "dataset": "Dataset",
-        "features": "Input Features",
-        "engine": "Prediction Engine",
-        "developers": "Meet The Developers",
-        "developers_desc": "The students behind Hotel Risk Manager.",
-        "mahmoud_bio": "Mahmoud Amr is a third-year Computer Science student at the Egyptian Chinese University, interested in software development and machine learning.",
-        "tarek_bio": "Tarek Ahmed is a third-year Computer Science student at the Egyptian Chinese University, interested in technology and building practical software solutions.",
-        "mazen_bio": "Mazen Arafat is a third-year Computer Science student at the Egyptian Chinese University, interested in technology and software development.",
-        "team_title": "Our Team",
-        "team_desc": "A collaborative student project combining data analysis, machine learning, and software development."
+        "statuses": ["Confirmed", "Pending", "Cancelled"],
+        "final_model": "Tuned Random Forest"
     },
 
     "العربية": {
+        "brand": "مدير مخاطر الفنادق",
+        "tagline": "تحليلات الفنادق الذكية",
         "menu": "القائمة الرئيسية",
         "dashboard": "لوحة التحكم",
-        "predict": "توقع إلغاء الحجز",
+        "predict": "توقع الإلغاء",
         "performance": "أداء النموذج",
+        "monitoring": "مراقبة النموذج",
         "about": "عن المشروع",
-        "language": "اللغة / Language",
-        "status": "حالة النظام",
-        "ready": "نموذج الذكاء الاصطناعي جاهز",
-        "title": "مدير مخاطر الفنادق",
-        "subtitle": "نظام ذكي للتنبؤ بإلغاء حجوزات الفنادق",
+        "system": "حالة النظام",
+        "online": "النموذج يعمل",
         "overview": "نظرة عامة على المشروع",
         "records": "السجلات بعد التنظيف",
         "accuracy": "دقة النموذج",
         "f1": "مقياس F1",
-        "model": "النموذج النهائي",
-        "welcome": "مرحباً بك في منصة إدارة حجوزات الفنادق الذكية.",
+        "active_model": "النموذج الحالي",
+        "hero_title": "ذكاء إدارة مخاطر الفنادق",
+        "hero_subtitle": "توقع إلغاء الحجوزات واتخاذ قرارات إدارية أكثر ذكاءً.",
         "objective": "هدف المشروع",
-        "objective_text": "التنبؤ باحتمالية إلغاء حجوزات الفنادق باستخدام الذكاء الاصطناعي وبيانات الحجوزات السابقة.",
-        "explore": "استكشف النظام",
-        "predict_title": "تحليل مخاطر الحجز",
-        "predict_desc": "أدخل بيانات الحجز لمعرفة احتمالية إلغائه.",
-        "booking": "بيانات الحجز",
+        "objective_text": "منصة ذكية تعتمد على تعلم الآلة لتقدير مخاطر إلغاء حجوزات الفنادق باستخدام بيانات الحجوزات التاريخية.",
+        "quick_actions": "استكشف النظام",
+        "predict_desc": "تحليل الحجز وتقدير احتمالية إلغائه.",
+        "performance_desc": "استعراض نتائج التقييم النهائي وتفسير النموذج.",
+        "monitoring_desc": "متابعة تغير توزيع البيانات وسلوك التوقعات.",
+        "booking_title": "تحليل مخاطر الحجز",
+        "booking_subtitle": "أدخل بيانات الضيف والحجز للحصول على تقييم احتمالية الإلغاء.",
+        "guest_info": "بيانات الضيف",
+        "booking_info": "بيانات الحجز",
+        "guest_name": "اسم الضيف",
+        "booking_id": "رقم الحجز",
+        "email": "البريد الإلكتروني",
+        "phone": "رقم الهاتف",
+        "booking_status": "حالة الحجز",
         "hotel": "نوع الفندق",
         "lead": "عدد الأيام قبل الوصول",
         "adults": "عدد البالغين",
         "children": "عدد الأطفال",
-        "previous": "عدد الإلغاءات السابقة",
+        "previous": "الإلغاءات السابقة",
         "rate": "متوسط سعر الليلة",
         "segment": "مصدر الحجز",
         "deposit": "نوع العربون",
@@ -138,280 +205,327 @@ T = {
         "results": "نتائج التوقع",
         "cancel": "احتمالية إلغاء الحجز",
         "no_cancel": "احتمالية عدم الإلغاء",
-        "risk": "تقييم المخاطر",
-        "high": "يتوقع النموذج أن هذا الحجز قد يتم إلغاؤه.",
-        "low": "يتوقع النموذج أن هذا الحجز قد لا يتم إلغاؤه.",
-        "estimate": "هذه النسب تقديرات من النموذج وليست ضماناً للنتيجة.",
-        "summary": "ملخص بيانات الحجز",
+        "risk": "تصنيف المخاطر",
+        "high": "مخاطر مرتفعة",
+        "medium": "مخاطر متوسطة",
+        "low": "مخاطر منخفضة",
+        "high_message": "هذا الحجز لديه احتمالية إلغاء مرتفعة وفقاً لتقدير النموذج.",
+        "medium_message": "هذا الحجز يحتاج إلى متابعة إضافية.",
+        "low_message": "هذا الحجز لديه احتمالية إلغاء منخفضة نسبياً.",
+        "estimate": "نتائج النموذج تقديرية وليست ضماناً لما سيحدث مستقبلاً.",
+        "summary": "ملخص بيانات الضيف والحجز",
+        "recommendations": "التوصيات الإدارية",
+        "why": "تفسير النموذج",
+        "importance": "أهمية الخصائص",
         "performance_title": "أداء النموذج",
-        "performance_desc": "نتائج تقييم نموذج الغابة العشوائية بعد ضبط إعداداته.",
+        "performance_subtitle": "نتائج التقييم النهائي لنموذج Random Forest على بيانات الاختبار.",
         "precision": "الدقة الإيجابية",
         "recall": "معدل اكتشاف الإلغاءات",
-        "matrix": "مصفوفة الأخطاء",
-        "importance": "أهمية الخصائص",
-        "report": "تقرير التصنيف",
-        "about_title": "عن المشروع",
-        "about_desc": "حل ذكي باستخدام تعلم الآلة لتحليل مخاطر حجوزات الفنادق.",
-        "description": "وصف المشروع",
-        "description_text": "يقوم النظام بتحليل بيانات الحجز والتنبؤ باحتمالية إلغائه.",
-        "workflow": "مراحل تنفيذ المشروع",
-        "technologies": "التقنيات المستخدمة",
-        "models": "نماذج تعلم الآلة",
-        "footer": "مدير مخاطر الفنادق | مشروع تعلم الآلة",
-        "not_found": "الملف غير موجود.",
-        "select_hotel": ["فندق منتجع", "فندق مدينة"],
-        "segments": ["مباشر", "شركات", "حجز إلكتروني", "وكالات تقليدية", "مجاني", "مجموعات", "طيران", "غير محدد"],
-        "deposits": ["بدون عربون", "غير قابل للاسترداد", "قابل للاسترداد"],
         "roc": "مساحة منحنى ROC",
-        "dataset": "مجموعة البيانات",
-        "features": "خصائص الإدخال",
-        "engine": "محرك التوقع",
-        "developers": "تعرف على المطورين",
-        "developers_desc": "الطلاب القائمون على تطوير مشروع مدير مخاطر الفنادق.",
+        "matrix": "مصفوفة الأخطاء",
+        "classification": "تقرير التصنيف",
+        "monitoring_title": "مراقبة النموذج",
+        "monitoring_subtitle": "متابعة التغيرات في بيانات الحجوزات وسلوك النموذج.",
+        "drift": "تقرير تغير البيانات",
+        "monitoring_mode": "ملخص المراقبة",
+        "monitoring_chart": "لوحة المراقبة",
+        "about_title": "عن المشروع",
+        "about_subtitle": "حل يعتمد على تعلم الآلة لإدارة مخاطر حجوزات الفنادق بذكاء.",
+        "description": "نظرة عامة على المشروع",
+        "description_text": "يقوم نظام مدير مخاطر الفنادق بتحليل معلومات الحجز وتقدير احتمالية الإلغاء للمساعدة في اتخاذ قرارات تشغيلية أفضل.",
+        "workflow": "مراحل تنفيذ المشروع",
+        "models": "نماذج تعلم الآلة",
+        "technologies": "التقنيات المستخدمة",
+        "developers": "فريق تطوير المشروع",
+        "developers_desc": "الطلاب القائمون على تطوير مدير مخاطر الفنادق.",
         "mahmoud_bio": "محمود عمرو طالب في السنة الثالثة بكلية علوم الحاسب بالجامعة المصرية الصينية، مهتم بتطوير البرمجيات وتعلم الآلة.",
         "tarek_bio": "طارق أحمد طالب في السنة الثالثة بكلية علوم الحاسب بالجامعة المصرية الصينية، مهتم بالتكنولوجيا وبناء حلول برمجية عملية.",
-        "mazen_bio": "مازن عرفات طالب في السنة الثالثة بكلية علوم الحاسب بالجامعة المصرية الصينية، مهتم بالتكنولوجيا وتطوير البرمجيات.",
-        "team_title": "فريق العمل",
-        "team_desc": "مشروع طلابي تعاوني يجمع بين تحليل البيانات وتعلم الآلة وتطوير البرمجيات."
+        "mazen_bio": "مازن عرفات طالب في السنة الثالثة بكلية علوم الحاسب بالجامعة المصرية الصينية.",
+        "download_report": "تحميل تقرير المشروع PDF",
+        "report_caption": "تحميل التقرير الفني الكامل للمشروع.",
+        "no_report": "ملف PDF غير موجود. تأكد من وجود التقرير داخل مجلد المشروع.",
+        "no_data": "لا توجد بيانات متاحة.",
+        "no_recommendations": "لا توجد توصيات متاحة.",
+        "drift_note": "تستخدم نتائج المراقبة الحالية عينة Validation لأغراض العرض، وليست بيانات مباشرة من نظام إنتاج حقيقي.",
+        "global_note": "أهمية الخصائص توضح تأثيرها على النموذج بشكل عام، ولا تفسر وحدها توقع حجز فردي.",
+        "run_explainability": "شغّل explainability.py لإنشاء تقرير أهمية الخصائص.",
+        "run_monitoring": "شغّل monitoring.py لإنشاء تقارير المراقبة.",
+        "run_classification": "ملف تقرير التصنيف غير موجود.",
+        "run_confusion": "صورة مصفوفة الأخطاء غير موجودة.",
+        "model_error": "تعذر تحميل النموذج المدرب.",
+        "prediction_error": "فشل التوقع. تحقق من النموذج وبيانات الإدخال.",
+        "recommendation_error": "محرك التوصيات غير متاح حالياً.",
+        "risk_distribution": "دليل مستويات المخاطر",
+        "hotel_options": ["فندق منتجع", "فندق مدينة"],
+        "segments": ["مباشر", "شركات", "حجز إلكتروني", "وكالات تقليدية", "مجاني", "مجموعات", "طيران", "غير محدد"],
+        "deposits": ["بدون عربون", "غير قابل للاسترداد", "قابل للاسترداد"],
+        "statuses": ["مؤكد", "قيد الانتظار", "ملغي"],
+        "final_model": "Random Forest بعد ضبط الإعدادات"
     }
 }
 
-# ==========================================
-# DESIGN
-# ==========================================
+# =========================================================
+# 3. PREMIUM BLACK & CHAMPAGNE GOLD DESIGN
+# =========================================================
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
-    --bg: #050505;
-    --surface: rgba(17, 17, 17, .94);
-    --surface-2: rgba(25, 25, 25, .92);
-    --gold: #d6ad62;
-    --gold-light: #f2d493;
-    --gold-dark: #8e672e;
-    --text: #f7f1e5;
-    --muted: #b9ad98;
-    --line: rgba(214, 173, 98, .30);
+    --bg: #090909;
+    --surface: #151515;
+    --surface2: #202020;
+    --border: rgba(212,175,103,.25);
+    --gold: #D4AF67;
+    --gold-light: #F0D9A5;
+    --text: #F5F2EA;
+    --muted: #AAA49A;
 }
 
 .stApp {
     background:
-        radial-gradient(ellipse at 80% 0%, rgba(143, 99, 37, .13), transparent 34%),
-        radial-gradient(ellipse at 0% 100%, rgba(143, 99, 37, .08), transparent 32%),
+        radial-gradient(ellipse at 85% 0%, rgba(212,175,103,.10), transparent 35%),
+        radial-gradient(ellipse at 0% 80%, rgba(212,175,103,.045), transparent 38%),
         var(--bg);
     color: var(--text);
-}
-
-html, body, [class*="css"] {
-    font-family: 'Inter', 'Cairo', sans-serif;
-    color: var(--text);
+    font-family: 'Inter','Cairo',sans-serif;
 }
 
 [data-testid="stHeader"] {
-    background: rgba(8, 8, 7, .72);
+    background: transparent;
 }
 
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #101010 0%, #050505 100%);
-    border-right: 1px solid var(--line);
-    box-shadow: 8px 0 30px rgba(0,0,0,.28);
+    background: linear-gradient(180deg,#111111,#080808);
+    border-right: 1px solid var(--border);
 }
 
 [data-testid="stSidebar"] * {
-    color: #eee4d1;
+    color: #EDE8DE;
 }
 
-[data-testid="stSidebar"] h2,
-[data-testid="stSidebar"] h3 {
-    color: var(--gold-light);
-    font-family: 'Playfair Display', 'Cairo', serif;
-    letter-spacing: .5px;
+.sidebar-brand {
+    padding: 20px 5px 25px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 22px;
 }
 
-[data-testid="stSidebar"] [data-testid="stRadio"] label {
-    border-radius: 12px;
-    padding: 7px 10px;
-    transition: all .2s ease;
+.sidebar-logo {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--gold);
+    letter-spacing: 1px;
 }
 
-[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
-    background: rgba(214, 173, 98, .12);
-}
-
-[data-testid="stSidebar"] [data-testid="stRadio"] input:checked + div {
-    color: var(--gold-light);
+.sidebar-caption {
+    color: #8E887D;
+    font-size: 9px;
+    letter-spacing: 2.5px;
+    margin-top: 7px;
 }
 
 .hero {
-    position: relative;
-    overflow: hidden;
     background:
-        linear-gradient(90deg, rgba(5,5,4,.97) 0%, rgba(8,7,5,.82) 48%, rgba(8,7,5,.20) 100%),
+        linear-gradient(90deg,rgba(5,5,5,.97),rgba(10,10,10,.68)),
         url("https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1800&q=85");
     background-size: cover;
     background-position: center;
-    border: 1px solid rgba(214,173,98,.55);
+    border: 1px solid rgba(212,175,103,.42);
     border-radius: 22px;
-    padding: 48px 38px;
-    min-height: 265px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    margin-bottom: 25px;
-    box-shadow: 0 16px 42px rgba(0,0,0,.35), inset 0 0 35px rgba(214,173,98,.06);
+    padding: 45px 40px;
+    min-height: 270px;
+    margin-bottom: 28px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.45);
 }
 
-.hero:after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    border-radius: inherit;
-    background: linear-gradient(115deg, transparent 55%, rgba(214,173,98,.09));
-}
-
-.hero h1 {
-    color: var(--gold-light);
-    font-family: 'Playfair Display', 'Cairo', serif;
-    font-size: clamp(30px, 3vw, 43px);
-    font-weight: 800;
-    margin: 8px 0;
-    text-shadow: 0 3px 18px rgba(0,0,0,.6);
-}
-
-.hero p {
-    color: #eee5d7;
-    font-size: 16px;
-}
-
-.eyebrow {
+.hero-kicker {
     color: var(--gold);
+    font-size: 10px;
+    letter-spacing: 4px;
     font-weight: 800;
-    letter-spacing: 3px;
-    font-size: 12px;
+    margin-bottom: 15px;
 }
 
-.page-title {
-    font-family: 'Playfair Display', 'Cairo', serif;
-    font-size: 32px;
+.hero-title {
+    font-size: clamp(28px,4vw,43px);
     font-weight: 800;
-    color: var(--gold-light);
+    color: white;
+    line-height: 1.3;
+    margin-bottom: 12px;
+}
+
+.hero-subtitle {
+    color: #D0CBC1;
+    font-size: 14px;
+    line-height: 1.9;
+    max-width: 650px;
+}
+
+.page-heading {
+    font-size: 30px;
+    font-weight: 800;
+    color: #F5F0E6;
     margin-bottom: 5px;
 }
 
-.page-subtitle {
+.page-description {
     color: var(--muted);
+    font-size: 13px;
     margin-bottom: 25px;
 }
 
-.metric {
-    background: linear-gradient(145deg, #191919, #090909);
-    border: 1px solid rgba(214,173,98,.48);
-    border-radius: 17px;
-    padding: 20px;
-    min-height: 135px;
-    box-shadow: 0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,231,184,.06);
-    backdrop-filter: blur(12px);
-    transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+.section-heading {
+    color: #F2E8D5;
+    font-size: 18px;
+    font-weight: 800;
+    margin: 22px 0 15px;
 }
 
-.metric:hover {
-    transform: translateY(-3px);
-    border-color: var(--gold-light);
-    box-shadow: 0 12px 28px rgba(0,0,0,.34), 0 0 18px rgba(214,173,98,.10);
+.metric-card {
+    background: linear-gradient(145deg,rgba(35,35,35,.96),rgba(17,17,17,.96));
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    padding: 21px;
+    min-height: 135px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.35);
+    transition: .25s ease;
+}
+
+.metric-card:hover {
+    border-color: rgba(240,217,165,.8);
+    transform: translateY(-4px);
+    box-shadow: 0 15px 35px rgba(212,175,103,.09);
 }
 
 .metric-label {
-    color: #c9bda8;
-    font-size: 13px;
+    color: #B8B1A5;
+    font-size: 11px;
     font-weight: 600;
+    margin-bottom: 14px;
 }
 
 .metric-value {
     color: var(--gold-light);
-    font-family: 'Playfair Display', 'Inter', 'Cairo', serif;
-    font-size: 29px;
+    font-size: 27px;
     font-weight: 800;
-    margin-top: 12px;
 }
 
 .metric-note {
-    color: #91c98d;
-    font-size: 12px;
-    margin-top: 5px;
+    color: #B99A61;
+    font-size: 10px;
+    margin-top: 9px;
 }
 
-.panel, .dev-card {
-    background: linear-gradient(145deg, #171717, #0a0a0a);
-    border: 1px solid var(--line);
+.panel {
+    background: linear-gradient(145deg,rgba(31,31,31,.94),rgba(16,16,16,.96));
+    border: 1px solid var(--border);
     border-radius: 17px;
-    padding: 23px;
-    margin: 12px 0;
-    box-shadow: 0 10px 28px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,235,194,.04);
-    backdrop-filter: blur(12px);
+    padding: 22px;
+    margin: 10px 0;
+    box-shadow: 0 10px 28px rgba(0,0,0,.22);
+    backdrop-filter: blur(10px);
 }
 
-.panel h3, .dev-card h3 {
+.panel-title {
     color: var(--gold-light);
-    font-family: 'Playfair Display', 'Cairo', serif;
-}
-
-.panel p, .dev-card p {
-    color: #d1c7b6;
-    line-height: 1.8;
-}
-
-.gold {
-    color: var(--gold-light);
-}
-
-div.stButton > button, div.stFormSubmitButton > button {
-    background: linear-gradient(110deg, #9c7337, #e2bd75 55%, #f0d99f);
-    color: #100e0a;
-    border: 1px solid #f0d99f;
-    border-radius: 11px;
+    font-size: 16px;
     font-weight: 800;
-    min-height: 46px;
-    box-shadow: 0 5px 18px rgba(185,139,66,.18);
-    transition: all .2s ease;
+    margin-bottom: 10px;
 }
 
-div.stButton > button:hover, div.stFormSubmitButton > button:hover {
-    color: #080706;
-    border: 1px solid #fff0c8;
-    background: linear-gradient(110deg, #d3a957, #f5dfa9);
-    transform: translateY(-1px);
-    box-shadow: 0 8px 24px rgba(214,173,98,.24);
+.panel-text {
+    color: #C4BFB5;
+    line-height: 1.9;
+    font-size: 13px;
 }
 
-div[data-baseweb="select"] > div,
-.stNumberInput input,
-.stTextInput input,
-.stTextArea textarea {
-    background: #17140f;
-    color: var(--text);
-    border-color: rgba(214,173,98,.38);
+.gold-text {
+    color: var(--gold-light);
+}
+
+.status-pill {
+    display: inline-block;
+    color: #75DDB5;
+    background: rgba(76,196,154,.08);
+    border: 1px solid rgba(76,196,154,.24);
+    padding: 7px 12px;
+    border-radius: 30px;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.dev-card {
+    background: linear-gradient(145deg,#242424,#111111);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    min-height: 155px;
+    margin-top: 10px;
+    transition: .2s ease;
+}
+
+.dev-card:hover {
+    border-color: var(--gold);
+    transform: translateY(-3px);
+}
+
+.dev-card h3 {
+    color: var(--gold-light);
+    font-size: 17px;
+    margin-bottom: 9px;
+}
+
+.dev-card p {
+    color: #C4BFB5;
+    line-height: 1.8;
+    font-size: 12px;
+}
+
+div.stButton > button,
+div.stFormSubmitButton > button {
+    background: linear-gradient(110deg,#A98242,#E4C783);
+    color: #111111;
+    border: 1px solid #D4AF67;
     border-radius: 10px;
+    min-height: 44px;
+    font-weight: 800;
+    transition: .2s ease;
 }
 
-div[data-baseweb="select"] > div:focus-within,
-.stNumberInput input:focus,
-.stTextInput input:focus {
-    border-color: var(--gold-light);
-    box-shadow: 0 0 0 1px var(--gold-light);
+div.stButton > button:hover,
+div.stFormSubmitButton > button:hover {
+    background: #F0D9A5;
+    border-color: #F0D9A5;
+    color: #090909;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(212,175,103,.18);
+}
+
+div[data-baseweb="select"] > div {
+    background: #202020;
+    border-color: #494033;
+    border-radius: 9px;
+}
+
+.stNumberInput input,
+.stTextInput input {
+    background: #202020;
+    color: white;
+    border-color: #494033;
+    border-radius: 9px;
+}
+
+.stTextArea textarea {
+    background: #202020;
+    color: white;
 }
 
 [data-testid="stMetric"] {
-    background: linear-gradient(145deg, #211c14, #100f0c);
-    border: 1px solid var(--line);
-    border-radius: 14px;
+    background: #191919;
+    border: 1px solid var(--border);
+    border-radius: 13px;
     padding: 15px;
-}
-
-[data-testid="stMetricLabel"] {
-    color: var(--muted);
 }
 
 [data-testid="stMetricValue"] {
@@ -419,275 +533,779 @@ div[data-baseweb="select"] > div:focus-within,
 }
 
 .stProgress > div > div > div > div {
-    background: linear-gradient(90deg, var(--gold-dark), var(--gold-light));
+    background: var(--gold);
 }
 
-[data-testid="stImage"] img {
-    border-radius: 15px;
-    border: 1px solid rgba(214,173,98,.24);
-    box-shadow: 0 10px 28px rgba(0,0,0,.28);
-}
-
-[data-testid="stAlert"] {
-    border-radius: 12px;
-}
-
-[data-testid="stDataFrame"] {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    overflow: hidden;
+.stTabs [data-baseweb="tab-list"] {
+    gap: 12px;
+    background: transparent;
 }
 
 .stTabs [data-baseweb="tab"] {
-    color: #d7c9b1;
+    color: #AAA49A;
 }
 
 .stTabs [aria-selected="true"] {
     color: var(--gold-light) !important;
-    border-bottom-color: var(--gold-light) !important;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+[data-testid="stDataFrame"] * {
+    color: #EDE8DE;
 }
 
 hr {
-    border-color: rgba(214,173,98,.24);
+    border-color: var(--border);
 }
 
-footer {
+footer,
+#MainMenu {
     visibility: hidden;
 }
 
-.dev-card {
-    min-height: 180px;
-    margin-top: 10px;
-}
-
-.dev-card h3 {
-    margin-bottom: 8px;
-}
-
-@media (max-width: 768px) {
-    .hero { padding: 30px 22px; min-height: 220px; }
-    .hero h1 { font-size: 29px; }
-    .page-title { font-size: 26px; }
-    .metric { min-height: 115px; padding: 16px; }
-}
-/* Refined dark surfaces for dropdowns, expanders and data widgets */
-[data-baseweb="popover"], [data-baseweb="menu"], [role="listbox"] {
-    background: #151515 !important;
-    color: var(--text) !important;
-}
-[data-baseweb="option"] {
-    background: #151515 !important;
-    color: var(--text) !important;
-}
-[data-baseweb="option"]:hover { background: #292216 !important; }
-[data-testid="stExpander"] {
-    background: rgba(17,17,17,.88);
-    border: 1px solid var(--line);
+.stAlert {
     border-radius: 12px;
 }
-[data-testid="stTable"] {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    overflow: hidden;
-}
 
+@media(max-width:768px) {
+    .hero {
+        padding: 28px 21px;
+        min-height: 220px;
+    }
+
+    .hero-title {
+        font-size: 27px;
+    }
+
+    .page-heading {
+        font-size: 24px;
+    }
+}
 </style>
 """, unsafe_allow_html=True)
 
-# Keep Matplotlib charts consistent with the black-and-gold interface.
-plt.rcParams.update({
-    "figure.facecolor": "#0b0b0b",
-    "axes.facecolor": "#111111",
-    "axes.edgecolor": "#c9a45c",
-    "axes.labelcolor": "#eee5d2",
-    "text.color": "#f0d99d",
-    "xtick.color": "#d8cdb9",
-    "ytick.color": "#d8cdb9",
-    "grid.color": "#34302a",
-})
+# =========================================================
+# 4. MODEL LOADER
+# =========================================================
 
-# ==========================================
-# LOAD MODEL
-# ==========================================
+def find_random_forest(obj):
+
+    if hasattr(obj, "predict") and hasattr(obj, "predict_proba"):
+        return obj
+
+    if isinstance(obj, dict):
+
+        preferred = [
+            "Random Forest",
+            "random_forest",
+            "random forest",
+            "best_model",
+            "model",
+            "models"
+        ]
+
+        for key in preferred:
+            if key in obj:
+                found = find_random_forest(obj[key])
+                if found is not None:
+                    return found
+
+        for key, value in obj.items():
+            key_lower = str(key).lower()
+
+            if "random" in key_lower and "forest" in key_lower:
+                found = find_random_forest(value)
+
+                if found is not None:
+                    return found
+
+        for value in obj.values():
+            found = find_random_forest(value)
+
+            if found is not None:
+                return found
+
+    if isinstance(obj, (list, tuple)):
+
+        for value in obj:
+            found = find_random_forest(value)
+
+            if found is not None:
+                return found
+
+    return None
+
 
 @st.cache_resource
 def load_model():
-    return joblib.load(MODEL_PATH)
+
+    bundle = joblib.load(MODEL_PATH)
+    selected_model = find_random_forest(bundle)
+
+    if selected_model is None:
+        raise ValueError(
+            "Random Forest model was not found inside tuned_models.joblib."
+        )
+
+    return selected_model
+
 
 if not MODEL_PATH.exists():
-    st.error("Model file tuned_random_forest.pkl.gz was not found.")
+    st.error("Model file tuned_models.joblib was not found.")
     st.stop()
 
-model = load_model()
+try:
+    model = load_model()
 
-# ==========================================
-# SIDEBAR
-# ==========================================
+except Exception as error:
+    st.error("Could not load the trained model.")
+    st.exception(error)
+    st.stop()
+
+# =========================================================
+# 5. DATA LOADERS
+# =========================================================
+
+@st.cache_data(show_spinner=False)
+def load_csv(path_string):
+
+    path = Path(path_string)
+
+    if not path.exists():
+        return None
+
+    return pd.read_csv(path)
+
+
+def load_text_file(path):
+
+    if path.exists():
+        return path.read_text(
+            encoding="utf-8",
+            errors="replace"
+        )
+
+    return None
+
+
+def get_metric_value(data, possible_names):
+
+    if data is None or data.empty:
+        return None
+
+    normalized = {
+        str(column).strip().lower().replace(" ", "_"): column
+        for column in data.columns
+    }
+
+    for name in possible_names:
+
+        key = name.strip().lower().replace(" ", "_")
+
+        if key in normalized:
+
+            value = data.iloc[0][normalized[key]]
+
+            try:
+                return float(value)
+
+            except (TypeError, ValueError):
+                continue
+
+    if len(data.columns) >= 2:
+
+        first_col, second_col = data.columns[:2]
+
+        for _, row in data.iterrows():
+
+            row_name = (
+                str(row[first_col])
+                .strip()
+                .lower()
+                .replace(" ", "_")
+            )
+
+            for name in possible_names:
+
+                if row_name == name.strip().lower().replace(" ", "_"):
+
+                    try:
+                        return float(row[second_col])
+
+                    except (TypeError, ValueError):
+                        pass
+
+    return None
+
+
+def format_percentage(value, fallback):
+
+    if value is None:
+        return fallback
+
+    if abs(value) <= 1:
+        value *= 100
+
+    return f"{value:.2f}%"
+
+
+metrics_df = load_csv(str(METRICS_PATH))
+importance_df = load_csv(str(IMPORTANCE_PATH))
+monitoring_df = load_csv(str(MONITORING_PATH))
+
+accuracy_value = get_metric_value(
+    metrics_df,
+    ["accuracy", "test_accuracy"]
+)
+
+precision_value = get_metric_value(
+    metrics_df,
+    ["precision", "test_precision"]
+)
+
+recall_value = get_metric_value(
+    metrics_df,
+    ["recall", "test_recall"]
+)
+
+f1_value = get_metric_value(
+    metrics_df,
+    ["f1", "f1_score", "test_f1"]
+)
+
+auc_value = get_metric_value(
+    metrics_df,
+    ["roc_auc", "auc", "test_roc_auc"]
+)
+
+accuracy_display = format_percentage(accuracy_value, "74.52%")
+precision_display = format_percentage(precision_value, "52.79%")
+recall_display = format_percentage(recall_value, "69.27%")
+f1_display = format_percentage(f1_value, "59.92%")
+auc_display = format_percentage(auc_value, "80.56%")
+
+# =========================================================
+# 6. GENERAL UI HELPERS
+# =========================================================
+
+def page_header(title, subtitle):
+
+    st.markdown(
+        f'<div class="page-heading">{escape(str(title))}</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f'<div class="page-description">{escape(str(subtitle))}</div>',
+        unsafe_allow_html=True
+    )
+
+
+def section_title(title):
+
+    st.markdown(
+        f'<div class="section-heading">{escape(str(title))}</div>',
+        unsafe_allow_html=True
+    )
+
+
+def metric_card(label, value, note=""):
+
+    st.markdown(f"""
+    <div class="metric-card">
+        <div class="metric-label">{escape(str(label))}</div>
+        <div class="metric-value">{escape(str(value))}</div>
+        <div class="metric-note">{escape(str(note))}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+def info_panel(title, description):
+
+    st.markdown(f"""
+    <div class="panel">
+        <div class="panel-title">{title}</div>
+        <div class="panel-text">{description}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+def get_risk_level(probability):
+
+    if probability < 0.35:
+        return "Low"
+
+    if probability < 0.65:
+        return "Medium"
+
+    return "High"
+
+
+def get_class_probability(probabilities, classes, wanted_class):
+
+    for index, class_value in enumerate(classes):
+
+        try:
+            if int(class_value) == wanted_class:
+                return float(probabilities[index])
+
+        except (TypeError, ValueError):
+            continue
+
+    return 0.0
+
+
+def show_pdf_download(label, caption=None):
+
+    report_file = next(
+        (path for path in REPORT_PATHS if path.exists()),
+        None
+    )
+
+    if report_file is None:
+        st.info(
+            "PDF report not found. Make sure the generated report "
+            "is in the same folder as main.py."
+        )
+        return
+
+    if caption:
+        st.caption(caption)
+
+    with open(report_file, "rb") as pdf_file:
+
+        st.download_button(
+            label=label,
+            data=pdf_file.read(),
+            file_name="Hotel_Risk_Manager_Report.pdf",
+            mime="application/pdf",
+            use_container_width=True
+        )
+
+
+def display_recommendations(
+    result,
+    t,
+    is_ar,
+    risk_level,
+    cancel_probability
+):
+
+    if isinstance(result, dict):
+
+        result_risk = result.get(
+            "risk_label",
+            result.get("risk_level", risk_level)
+        )
+
+        result_probability = result.get(
+            "cancellation_probability",
+            cancel_probability * 100
+        )
+
+        result_model = result.get("model", "Random Forest")
+
+        recommendations = result.get("recommendations", [])
+        disclaimer = result.get("disclaimer", "")
+
+        try:
+            result_probability = float(result_probability)
+
+        except (TypeError, ValueError):
+            result_probability = cancel_probability * 100
+
+        summary_title = (
+            "ملخص التوصيات"
+            if is_ar
+            else "Recommendation Summary"
+        )
+
+        risk_label = (
+            "مستوى الخطورة:"
+            if is_ar
+            else "Risk Level:"
+        )
+
+        probability_label = (
+            "احتمالية الإلغاء:"
+            if is_ar
+            else "Cancellation Probability:"
+        )
+
+        model_label = (
+            "النموذج:"
+            if is_ar
+            else "Model:"
+        )
+
+        st.markdown(f"""
+        <div class="panel">
+            <div class="panel-title">{summary_title}</div>
+            <div class="panel-text">
+                <b>{risk_label}</b> {escape(str(result_risk))}<br>
+                <b>{probability_label}</b> {result_probability:.2f}%<br>
+                <b>{model_label}</b> {escape(str(result_model))}
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        if recommendations:
+
+            for index, recommendation in enumerate(
+                recommendations,
+                start=1
+            ):
+
+                st.markdown(f"""
+                <div class="panel" style="padding:14px 18px;margin:8px 0;">
+                    <span class="gold-text"><b>{index:02d}</b></span>
+                    &nbsp;&nbsp;{escape(str(recommendation))}
+                </div>
+                """, unsafe_allow_html=True)
+
+        else:
+            st.info(t["no_recommendations"])
+
+        if disclaimer:
+            st.caption("ℹ️ " + str(disclaimer))
+
+    elif isinstance(result, (list, tuple)):
+
+        if result:
+
+            for index, recommendation in enumerate(
+                result,
+                start=1
+            ):
+                st.markdown(
+                    f"**{index}.** {escape(str(recommendation))}"
+                )
+
+        else:
+            st.info(t["no_recommendations"])
+
+    elif isinstance(result, str):
+        st.info(result)
+
+    else:
+        st.warning(t["recommendation_error"])
+
+
+# =========================================================
+# 7. SIDEBAR AND LANGUAGE
+# =========================================================
 
 with st.sidebar:
-    st.markdown("## 🏨 HOTEL RISK")
-    st.caption("INTELLIGENT HOTEL ANALYTICS")
-    st.divider()
+
+    st.markdown("""
+    <div class="sidebar-brand">
+        <div class="sidebar-logo">🏨 HOTEL RISK</div>
+        <div class="sidebar-caption">INTELLIGENT HOTEL ANALYTICS</div>
+    </div>
+    """, unsafe_allow_html=True)
 
     language = st.radio(
         "Language / اللغة",
         ["English", "العربية"],
-        horizontal=True
+        horizontal=True,
+        key="app_language"
     )
 
     t = T[language]
     is_ar = language == "العربية"
 
     st.divider()
-    st.markdown(f"### {t['menu']}")
+    st.caption(t["menu"])
+
+    pages = [
+        t["dashboard"],
+        t["predict"],
+        t["performance"],
+        t["monitoring"],
+        t["about"]
+    ]
+
+    page_icons = {
+        t["dashboard"]: "▦",
+        t["predict"]: "◈",
+        t["performance"]: "▤",
+        t["monitoring"]: "◉",
+        t["about"]: "ⓘ"
+    }
 
     page = st.radio(
-        " ",
-        [
-            t["dashboard"],
-            t["predict"],
-            t["performance"],
-            t["about"]
-        ],
+        "Navigation",
+        pages,
+        format_func=lambda item: f"{page_icons[item]}   {item}",
         label_visibility="collapsed"
     )
 
     st.divider()
-    st.markdown(f"### {t['status']}")
-    st.success(t["ready"])
+    st.caption(t["system"])
+
+    st.markdown(
+        f'<span class="status-pill">● {t["online"]}</span>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown("")
     st.caption("Random Forest • Machine Learning")
 
-# RTL support for Arabic
+
+# =========================================================
+# 8. RTL SUPPORT
+# =========================================================
+
 if is_ar:
+
     st.markdown("""
     <style>
-    html, body, [class*="css"], p, label, h1, h2, h3, h4 {
+    html, body, [class*="css"] {
+        font-family: 'Cairo', sans-serif !important;
+    }
+
+    .page-heading,
+    .page-description,
+    .section-heading,
+    .panel,
+    .metric-card {
         direction: rtl;
         text-align: right;
-        font-family: 'Cairo', sans-serif !important;
+    }
+
+    [data-testid="stSidebar"] {
+        direction: rtl;
+        text-align: right;
+    }
+
+    [data-testid="stMarkdownContainer"] {
+        direction: rtl;
     }
     </style>
     """, unsafe_allow_html=True)
 
-# ==========================================
-# HELPERS
-# ==========================================
 
-def header(title, subtitle):
-    st.markdown(f'<div class="page-title">{title}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="page-subtitle">{subtitle}</div>', unsafe_allow_html=True)
-
-
-def metric(label, value, note=""):
-    st.markdown(f"""
-    <div class="metric">
-        <div class="metric-label">{label}</div>
-        <div class="metric-value">{value}</div>
-        <div class="metric-note">{note}</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-# ==========================================
-# DASHBOARD
-# ==========================================
+# =========================================================
+# 9. DASHBOARD
+# =========================================================
 
 if page == t["dashboard"]:
 
     st.markdown(f"""
     <div class="hero">
-        <div class="eyebrow">PREMIUM HOTEL INTELLIGENCE</div>
-        <h1>{t['title']}</h1>
-        <p>{t['subtitle']}</p>
+        <div class="hero-kicker">PREMIUM HOTEL INTELLIGENCE</div>
+        <div class="hero-title">{t["hero_title"]}</div>
+        <div class="hero-subtitle">{t["hero_subtitle"]}</div>
     </div>
     """, unsafe_allow_html=True)
 
-    st.markdown(f"### {t['overview']}")
+    section_title(t["overview"])
 
     c1, c2, c3, c4 = st.columns(4)
 
     with c1:
-        metric(t["records"], "87,010", "Cleaned dataset")
+        metric_card(
+            t["records"],
+            "87,010",
+            "Cleaned dataset"
+        )
 
     with c2:
-        metric(t["accuracy"], "74.46%", "Test evaluation")
+        metric_card(
+            t["accuracy"],
+            accuracy_display,
+            "Final test evaluation"
+        )
 
     with c3:
-        metric(t["f1"], "59.86%", "Final test score")
+        metric_card(
+            t["f1"],
+            f1_display,
+            "Final test score"
+        )
 
     with c4:
-        metric(t["model"], "Random Forest", "Tuned model")
+        metric_card(
+            t["active_model"],
+            "Random Forest",
+            "Tuned model"
+        )
 
-    st.markdown("---")
-    left, right = st.columns([1.15, 1])
+    left, right = st.columns([1.2, 1])
 
     with left:
-        st.markdown(f"""
-        <div class="panel">
-            <h3>✦ {t['objective']}</h3>
-            <p>{t['objective_text']}</p>
-            <p class="gold">Booking risk analysis</p>
-        </div>
-        """, unsafe_allow_html=True)
+
+        info_panel(
+            "✦ " + t["objective"],
+            t["objective_text"]
+        )
+
+        info_panel(
+            "Machine Learning",
+            "Data preprocessing • Model training • Evaluation • Prediction"
+        )
 
     with right:
+
         st.image(
             "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1000&q=85",
             use_container_width=True
         )
 
-    st.markdown(f"### {t['explore']}")
+    section_title(t["quick_actions"])
 
-    a, b, c = st.columns(3)
+    action_cols = st.columns(3)
 
-    with a:
-        st.image(
-            "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=700&q=80"
-        )
-        st.markdown(f"**{t['predict']}**")
+    action_data = [
+        ("01", t["predict"], t["predict_desc"], "🔎"),
+        ("02", t["performance"], t["performance_desc"], "📊"),
+        ("03", t["monitoring"], t["monitoring_desc"], "📈")
+    ]
 
-    with b:
-        st.image(
-            "https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=700&q=80"
-        )
-        st.markdown(f"**{t['performance']}**")
+    for col, (number, title, description, icon) in zip(
+        action_cols,
+        action_data
+    ):
 
-    with c:
-        st.image(
-            "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=700&q=80"
-        )
-        st.markdown(f"**{t['about']}**")
+        with col:
+            info_panel(
+                f"{icon} {number} — {title}",
+                description
+            )
 
-# ==========================================
-# PREDICTION
-# ==========================================
+    st.markdown("---")
+
+    show_pdf_download(
+        t["download_report"],
+        t["report_caption"]
+    )
+
+
+# =========================================================
+# 10. BOOKING PREDICTION + GUEST INFORMATION
+# =========================================================
 
 elif page == t["predict"]:
 
-    header(t["predict_title"], t["predict_desc"])
-
-    st.markdown(f"### {t['booking']}")
+    page_header(
+        t["booking_title"],
+        t["booking_subtitle"]
+    )
 
     with st.form("booking_form"):
+
+        section_title("👤 " + t["guest_info"])
+
+        guest_col1, guest_col2 = st.columns(2)
+
+        with guest_col1:
+
+            guest_name = st.text_input(
+                t["guest_name"],
+                placeholder="Enter guest full name"
+            )
+
+            guest_email = st.text_input(
+                t["email"],
+                placeholder="guest@example.com"
+            )
+
+        with guest_col2:
+
+            if "booking_id_value" not in st.session_state:
+                st.session_state.booking_id_value = (
+                    "HRM-" + uuid.uuid4().hex[:8].upper()
+                )
+
+            booking_id = st.text_input(
+                t["booking_id"],
+                value=st.session_state.booking_id_value
+            )
+
+            guest_phone = st.text_input(
+                t["phone"],
+                placeholder="+20 1XXXXXXXXX"
+            )
+
+        section_title("🏨 " + t["booking_info"])
+
+        status_display = st.selectbox(
+            t["booking_status"],
+            t["statuses"]
+        )
 
         col1, col2, col3 = st.columns(3)
 
         with col1:
-            hotel_display = st.selectbox(t["hotel"], t["select_hotel"])
-            lead_time = st.number_input(t["lead"], 0, 1000, 30)
-            adults = st.number_input(t["adults"], 0, 20, 2)
+
+            hotel_display = st.selectbox(
+                t["hotel"],
+                t["hotel_options"]
+            )
+
+            lead_time = st.number_input(
+                t["lead"],
+                min_value=0,
+                max_value=1000,
+                value=30
+            )
+
+            adults = st.number_input(
+                t["adults"],
+                min_value=0,
+                max_value=20,
+                value=2
+            )
 
         with col2:
-            children = st.number_input(t["children"], 0, 20, 0)
-            previous = st.number_input(t["previous"], 0, 50, 0)
-            adr = st.number_input(t["rate"], 0.0, 10000.0, 100.0, step=10.0)
+
+            children = st.number_input(
+                t["children"],
+                min_value=0,
+                max_value=20,
+                value=0
+            )
+
+            previous = st.number_input(
+                t["previous"],
+                min_value=0,
+                max_value=50,
+                value=0
+            )
+
+            adr = st.number_input(
+                t["rate"],
+                min_value=0.0,
+                max_value=10000.0,
+                value=100.0,
+                step=10.0
+            )
 
         with col3:
-            segment_display = st.selectbox(t["segment"], t["segments"])
-            deposit_display = st.selectbox(t["deposit"], t["deposits"])
-            requests = st.number_input(t["requests"], 0, 20, 0)
+
+            segment_display = st.selectbox(
+                t["segment"],
+                t["segments"]
+            )
+
+            deposit_display = st.selectbox(
+                t["deposit"],
+                t["deposits"]
+            )
+
+            requests = st.number_input(
+                t["requests"],
+                min_value=0,
+                max_value=20,
+                value=0
+            )
 
         submitted = st.form_submit_button(
-            f"✦ {t['analyze']}",
+            "✦ " + t["analyze"],
             use_container_width=True
         )
 
@@ -698,377 +1316,663 @@ elif page == t["predict"]:
             "فندق مدينة": "City Hotel"
         }
 
-        segment_map = dict(zip(T["العربية"]["segments"], T["English"]["segments"]))
-        deposit_map = dict(zip(T["العربية"]["deposits"], T["English"]["deposits"]))
+        segment_map = dict(zip(
+            T["العربية"]["segments"],
+            T["English"]["segments"]
+        ))
 
-        hotel_value = hotel_map.get(hotel_display, hotel_display)
-        segment_value = segment_map.get(segment_display, segment_display)
-        deposit_value = deposit_map.get(deposit_display, deposit_display)
+        deposit_map = dict(zip(
+            T["العربية"]["deposits"],
+            T["English"]["deposits"]
+        ))
 
-        input_data = pd.DataFrame([{
-            "hotel": hotel_value,
-            "lead_time": lead_time,
-            "adults": adults,
-            "children": children,
-            "previous_cancellations": previous,
-            "market_segment": segment_value,
-            "deposit_type": deposit_value,
-            "adr": adr,
-            "total_of_special_requests": requests
-        }])
+        status_map = dict(zip(
+            T["العربية"]["statuses"],
+            T["English"]["statuses"]
+        ))
 
-        prediction = model.predict(input_data)[0]
-        probabilities = model.predict_proba(input_data)[0]
-        classes = list(model.classes_)
+        hotel_value = hotel_map.get(
+            hotel_display,
+            hotel_display
+        )
 
-        cancel_probability = probabilities[classes.index(1)]
-        no_cancel_probability = probabilities[classes.index(0)]
+        segment_value = segment_map.get(
+            segment_display,
+            segment_display
+        )
 
-        st.markdown("---")
-        st.markdown(f"### {t['results']}")
+        deposit_value = deposit_map.get(
+            deposit_display,
+            deposit_display
+        )
 
-        r1, r2 = st.columns(2)
+        status_value = status_map.get(
+            status_display,
+            status_display
+        )
 
-        with r1:
-            metric(
-                t["cancel"],
-                f"{cancel_probability * 100:.2f}%",
-                "Cancellation risk"
-            )
+        input_data = pd.DataFrame(
+            [{
+                "hotel": hotel_value,
+                "lead_time": lead_time,
+                "adults": adults,
+                "children": children,
+                "previous_cancellations": previous,
+                "market_segment": segment_value,
+                "deposit_type": deposit_value,
+                "adr": adr,
+                "total_of_special_requests": requests
+            }],
+            columns=FEATURES
+        )
 
-        with r2:
-            metric(
-                t["no_cancel"],
-                f"{no_cancel_probability * 100:.2f}%",
-                "Booking stability"
-            )
-
-        st.markdown(f"#### {t['risk']}")
-        st.progress(float(cancel_probability))
-
-        if prediction == 1:
-            st.warning(t["high"])
-        else:
-            st.success(t["low"])
-
-        st.caption(t["estimate"])
-
-        # ==========================================
-        # LOCAL EXPLAINABILITY - SHAP
-        # ==========================================
-
-        st.markdown("---")
-        st.markdown("### 🔍 Why This Prediction?" if not is_ar else "### 🔍 لماذا ظهر هذا التوقع؟")
+        guest_data = {
+            t["guest_name"]: guest_name or (
+                "غير محدد" if is_ar else "Not provided"
+            ),
+            t["booking_id"]: booking_id,
+            t["email"]: guest_email or (
+                "غير محدد" if is_ar else "Not provided"
+            ),
+            t["phone"]: guest_phone or (
+                "غير محدد" if is_ar else "Not provided"
+            ),
+            t["booking_status"]: status_display
+        }
 
         try:
-            preprocessor = model.named_steps["preprocessing"]
-            classifier = model.named_steps["model"]
 
-            transformed_input = preprocessor.transform(input_data)
-            feature_names = preprocessor.get_feature_names_out()
+            probabilities = model.predict_proba(input_data)[0]
+            classes = list(model.classes_)
 
-            explainer = shap.TreeExplainer(classifier)
-            shap_values = explainer.shap_values(transformed_input)
+            cancel_probability = get_class_probability(
+                probabilities,
+                classes,
+                1
+            )
 
-            # SHAP may return a list or an array, depending on its version.
-            if isinstance(shap_values, list):
-                local_values = shap_values[1][0]
+            no_cancel_probability = get_class_probability(
+                probabilities,
+                classes,
+                0
+            )
+
+            risk_level = get_risk_level(cancel_probability)
+
+            st.markdown("---")
+            section_title(t["results"])
+
+            p1, p2 = st.columns(2)
+
+            with p1:
+
+                metric_card(
+                    t["cancel"],
+                    f"{cancel_probability * 100:.2f}%",
+                    "Estimated cancellation probability"
+                )
+
+            with p2:
+
+                metric_card(
+                    t["no_cancel"],
+                    f"{no_cancel_probability * 100:.2f}%",
+                    "Estimated booking stability"
+                )
+
+            section_title(t["risk"])
+
+            st.progress(float(cancel_probability))
+
+            if risk_level == "High":
+
+                st.error(
+                    "🔴 " + t["high"] + " — " + t["high_message"]
+                )
+
+            elif risk_level == "Medium":
+
+                st.warning(
+                    "🟡 " + t["medium"] + " — " + t["medium_message"]
+                )
+
             else:
-                shap_values = shap_values.values if hasattr(shap_values, "values") else shap_values
 
-                if len(shap_values.shape) == 3:
-                    # Common formats: (rows, features, classes) or (classes, rows, features)
-                    if shap_values.shape[0] == 1 and shap_values.shape[1] == len(feature_names):
-                        local_values = shap_values[0, :, 1]
-                    elif shap_values.shape[1] == 1 and shap_values.shape[2] == len(feature_names):
-                        local_values = shap_values[1, 0, :]
-                    else:
-                        raise ValueError(
-                            f"Unexpected SHAP output shape: {shap_values.shape}"
-                        )
-                else:
-                    local_values = shap_values[0]
-
-            importance_df = pd.DataFrame({
-                "Feature": feature_names,
-                "SHAP Impact": local_values
-            })
-
-            importance_df["Direction"] = importance_df["SHAP Impact"].apply(
-                lambda value: (
-                    "يزيد احتمالية الإلغاء" if value > 0 else "يقلل احتمالية الإلغاء"
-                ) if is_ar else (
-                    "Increases cancellation risk" if value > 0
-                    else "Decreases cancellation risk"
+                st.success(
+                    "🟢 " + t["low"] + " — " + t["low_message"]
                 )
+
+            st.caption(t["estimate"])
+
+            # RECOMMENDATION ENGINE
+
+            st.markdown("---")
+
+            section_title(
+                "💡 " + t["recommendations"]
             )
 
-            importance_df["Absolute Impact"] = importance_df["SHAP Impact"].abs()
-            importance_df = importance_df.sort_values(
-                "Absolute Impact", ascending=False
-            ).head(10)
+            try:
 
-            if is_ar:
-                st.write(
-                    "أهم الخصائص التي أثرت في توقع النموذج لهذا الحجز:"
+                from recommendation_engine import generate_recommendations
+
+                booking_dict = input_data.iloc[0].to_dict()
+
+                result = generate_recommendations(
+                    booking_dict,
+                    cancel_probability,
+                    language="ar" if is_ar else "en"
                 )
+
+                display_recommendations(
+                    result,
+                    t,
+                    is_ar,
+                    risk_level,
+                    cancel_probability
+                )
+
+            except Exception as recommendation_error:
+
+                st.warning(t["recommendation_error"])
+                st.caption(str(recommendation_error))
+
+            # GUEST AND BOOKING SUMMARY
+
+            st.markdown("---")
+
+            section_title("👤 " + t["summary"])
+
+            guest_col, booking_col = st.columns(2)
+
+            with guest_col:
+
+                st.markdown(
+                    f'<div class="panel"><div class="panel-title">'
+                    f'{"Guest Profile" if not is_ar else "ملف الضيف"}'
+                    f'</div></div>',
+                    unsafe_allow_html=True
+                )
+
+                guest_df = pd.DataFrame(
+                    list(guest_data.items()),
+                    columns=[
+                        "Field" if not is_ar else "البيان",
+                        "Value" if not is_ar else "القيمة"
+                    ]
+                )
+
+                st.dataframe(
+                    guest_df,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+            with booking_col:
+
+                st.markdown(
+                    f'<div class="panel"><div class="panel-title">'
+                    f'{"Prediction Input" if not is_ar else "بيانات التوقع"}'
+                    f'</div></div>',
+                    unsafe_allow_html=True
+                )
+
+                st.dataframe(
+                    input_data,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+            st.caption(
+                "Guest details are displayed for this analysis only. "
+                "They are not used as model features or saved to a database."
+                if not is_ar else
+                "بيانات الضيف معروضة لعملية التحليل الحالية فقط، "
+                "ولا تدخل في خصائص النموذج ولا تُحفظ في قاعدة بيانات."
+            )
+
+            # GLOBAL FEATURE IMPORTANCE
+
+            st.markdown("---")
+
+            section_title("🔍 " + t["why"])
+
+            if importance_df is not None and not importance_df.empty:
+
+                st.caption(t["global_note"])
+
+                st.dataframe(
+                    importance_df.head(10),
+                    use_container_width=True,
+                    hide_index=True
+                )
+
             else:
-                st.write(
-                    "The features with the strongest influence on this booking's prediction:"
-                )
-
-            st.dataframe(
-                importance_df[["Feature", "SHAP Impact", "Direction"]],
-                use_container_width=True,
-                hide_index=True
-            )
-
-            fig_shap, ax_shap = plt.subplots(figsize=(9, 5))
-            bar_colors = [
-                "green" if value < 0 else "red"
-                for value in importance_df["SHAP Impact"]
-            ]
-
-            ax_shap.barh(
-                importance_df["Feature"],
-                importance_df["SHAP Impact"],
-                color=bar_colors,
-                edgecolor="#d6ad62"
-            )
-            ax_shap.axvline(0, color="black", linewidth=0.8)
-            ax_shap.set_xlabel("SHAP Value")
-            ax_shap.set_title(
-                "تأثير الخصائص على التوقع" if is_ar
-                else "Local Explanation - Cancellation Prediction"
-            )
-            ax_shap.invert_yaxis()
-            fig_shap.tight_layout()
-            st.pyplot(fig_shap, use_container_width=True)
-            plt.close(fig_shap)
-
-            if is_ar:
-                st.caption(
-                    "القيم الموجبة تدفع توقع النموذج ناحية الإلغاء، "
-                    "والقيم السالبة تدفعه بعيدًا عن الإلغاء. "
-                    "هذا تفسير لقرار النموذج وليس إثباتًا لعلاقة سببية."
-                )
-            else:
-                st.caption(
-                    "Positive SHAP values push the model toward predicting cancellation; "
-                    "negative values push it away. This explains model behavior and "
-                    "does not prove cause and effect."
-                )
+                st.info(t["run_explainability"])
 
         except Exception as error:
-            st.warning(
-                "تعذر إنشاء تفسير SHAP لهذا الحجز." if is_ar
-                else "SHAP explanation could not be generated."
-            )
-            st.caption(str(error))
 
-        with st.expander(t["summary"]):
-            st.dataframe(input_data, use_container_width=True)
+            st.error(t["prediction_error"])
+            st.exception(error)
 
-# ==========================================
-# PERFORMANCE
-# ==========================================
+# =========================================================
+# 11. PERFORMANCE PAGE
+# =========================================================
 
 elif page == t["performance"]:
 
-    header(t["performance_title"], t["performance_desc"])
+    page_header(
+        t["performance_title"],
+        t["performance_subtitle"]
+    )
 
-    @st.cache_data(show_spinner=False)
-    def load_performance_data(csv_path):
-        data = pd.read_csv(csv_path)
-        feature_columns = [
-            "hotel", "lead_time", "adults", "children",
-            "previous_cancellations", "market_segment", "deposit_type",
-            "adr", "total_of_special_requests"
-        ]
-        required = feature_columns + ["is_canceled"]
-        missing = [column for column in required if column not in data.columns]
-        if missing:
-            raise ValueError("Missing required dataset columns: " + ", ".join(missing))
-        X = data[feature_columns]
-        y = data["is_canceled"]
-        X_train, X_temp, y_train, y_temp = train_test_split(
-            X, y, test_size=0.30, random_state=42, stratify=y
-        )
-        X_val, X_test, y_val, y_test = train_test_split(
-            X_temp, y_temp, test_size=0.50, random_state=42, stratify=y_temp
-        )
-        model = joblib.load(MODEL_PATH)
-        predictions = model.predict(X_test)
-        probabilities = model.predict_proba(X_test)[:, 1]
-        scores = {
-            "accuracy": accuracy_score(y_test, predictions),
-            "precision": precision_score(y_test, predictions, zero_division=0),
-            "recall": recall_score(y_test, predictions, zero_division=0),
-            "f1": f1_score(y_test, predictions, zero_division=0),
-            "roc_auc": roc_auc_score(y_test, probabilities)
-        }
-        matrix = confusion_matrix(y_test, predictions, labels=[0, 1])
-        report = classification_report(
-            y_test, predictions,
-            target_names=["Not Canceled", "Canceled"], zero_division=0
-        )
-        # Aggregate one-hot encoded Random Forest importances back to original columns.
-        fitted_preprocessor = model.named_steps["preprocessing"]
-        fitted_classifier = model.named_steps["model"]
-        transformed_names = fitted_preprocessor.get_feature_names_out()
-        raw_importances = fitted_classifier.feature_importances_
-        grouped = {}
-        for name, value in zip(transformed_names, raw_importances):
-            original_name = name.split("__", 1)[-1]
-            original_name = next(
-                (feature for feature in feature_columns
-                 if original_name == feature or original_name.startswith(feature + "_")),
-                original_name
-            )
-            grouped[original_name] = grouped.get(original_name, 0.0) + float(value)
-        importance = pd.Series(grouped).sort_values(ascending=True)
-        return scores, matrix, report, importance
+    c1, c2, c3, c4, c5 = st.columns(5)
 
-    data_path = BASE / "hotel_cleaned.csv"
-    if not data_path.exists():
-        st.error("hotel_cleaned.csv is missing. Upload it beside main.py in your GitHub repository.")
-    elif not MODEL_PATH.exists():
-        st.error("The trained Random Forest model file is missing.")
+    with c1:
+        metric_card(t["accuracy"], accuracy_display)
+
+    with c2:
+        metric_card(t["precision"], precision_display)
+
+    with c3:
+        metric_card(t["recall"], recall_display)
+
+    with c4:
+        metric_card(t["f1"], f1_display)
+
+    with c5:
+        metric_card(t["roc"], auc_display)
+
+    st.caption(
+        "Final metrics are loaded from the saved test evaluation. "
+        "The test set is not re-evaluated on every page visit."
+    )
+
+    st.markdown("---")
+
+    section_title("📊 " + t["matrix"])
+
+    if CONFUSION_PATH.exists():
+
+        st.image(
+            str(CONFUSION_PATH),
+            use_container_width=True
+        )
+
     else:
-        try:
-            with st.spinner("Evaluating the trained model and preparing charts..."):
-                scores, matrix, report, importance = load_performance_data(str(data_path))
+        st.info(t["run_confusion"])
 
-            c1, c2, c3, c4 = st.columns(4)
-            with c1:
-                metric(t["accuracy"], f"{scores['accuracy']:.2%}")
-            with c2:
-                metric(t["precision"], f"{scores['precision']:.2%}")
-            with c3:
-                metric(t["recall"], f"{scores['recall']:.2%}")
-            with c4:
-                metric(t["f1"], f"{scores['f1']:.2%}")
+    st.markdown("---")
 
-            st.metric(t["roc"], f"{scores['roc_auc']:.2%}")
+    section_title("✦ " + t["importance"])
+
+    if importance_df is not None and not importance_df.empty:
+
+        st.dataframe(
+            importance_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        feature_column = next(
+            (
+                column for column in importance_df.columns
+                if str(column).strip().lower()
+                in ["feature", "features"]
+            ),
+            None
+        )
+
+        value_column = next(
+            (
+                column for column in importance_df.columns
+                if str(column).strip().lower()
+                in [
+                    "importance",
+                    "mean importance",
+                    "mean_importance",
+                    "importance_mean"
+                ]
+            ),
+            None
+        )
+
+        if feature_column and value_column:
+
+            chart_data = importance_df[
+                [feature_column, value_column]
+            ].copy()
+
+            chart_data[value_column] = pd.to_numeric(
+                chart_data[value_column],
+                errors="coerce"
+            )
+
+            chart_data = chart_data.dropna()
+
+            if not chart_data.empty:
+
+                chart_data = chart_data.sort_values(
+                    value_column,
+                    ascending=True
+                )
+
+                fig, ax = plt.subplots(figsize=(10, 5))
+
+                fig.patch.set_facecolor("#151515")
+                ax.set_facecolor("#151515")
+
+                ax.barh(
+                    chart_data[feature_column],
+                    chart_data[value_column],
+                    color="#D4AF67",
+                    edgecolor="#F0D9A5",
+                    linewidth=0.7
+                )
+
+                ax.set_xlabel(
+                    "Permutation Importance",
+                    color="#D4AF67"
+                )
+
+                ax.set_title(
+                    "Feature Importance",
+                    color="#F0D9A5",
+                    fontsize=14,
+                    fontweight="bold"
+                )
+
+                ax.tick_params(colors="#D7D0C4")
+
+                for spine in ax.spines.values():
+                    spine.set_color("#494033")
+
+                fig.tight_layout()
+
+                st.pyplot(
+                    fig,
+                    use_container_width=True
+                )
+
+                plt.close(fig)
+
+    else:
+        st.info(t["run_explainability"])
+
+    st.markdown("---")
+
+    with st.expander(t["classification"]):
+
+        classification_text = load_text_file(
+            CLASSIFICATION_PATH
+        )
+
+        if classification_text:
+
+            st.code(
+                classification_text,
+                language="text"
+            )
+
+        else:
+            st.info(t["run_classification"])
+
+
+# =========================================================
+# 12. MODEL MONITORING
+# =========================================================
+
+elif page == t["monitoring"]:
+
+    page_header(
+        t["monitoring_title"],
+        t["monitoring_subtitle"]
+    )
+
+    if monitoring_df is None or monitoring_df.empty:
+
+        st.warning(t["run_monitoring"])
+
+    else:
+
+        summary_text = load_text_file(
+            MONITORING_SUMMARY
+        )
+
+        if summary_text:
+
+            section_title(t["monitoring_mode"])
+
+            st.code(
+                summary_text,
+                language="text"
+            )
+
+        st.markdown("---")
+
+        section_title(t["drift"])
+
+        st.dataframe(
+            monitoring_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        if "Drift Status" in monitoring_df.columns:
+
+            section_title("Drift Status Distribution")
+
+            status_counts = (
+                monitoring_df["Drift Status"]
+                .astype(str)
+                .value_counts()
+            )
+
+            st.bar_chart(status_counts)
+
+        if MONITORING_IMAGE.exists():
+
             st.markdown("---")
 
-            st.markdown(f"### {t['matrix']}")
-            fig_cm, ax_cm = plt.subplots(figsize=(7, 5))
-            image = ax_cm.imshow(matrix, cmap="YlOrBr")
-            ax_cm.set_xticks([0, 1], labels=["Not Canceled", "Canceled"])
-            ax_cm.set_yticks([0, 1], labels=["Not Canceled", "Canceled"])
-            ax_cm.set_xlabel("Predicted label")
-            ax_cm.set_ylabel("True label")
-            ax_cm.set_title("Tuned Random Forest - Test Confusion Matrix")
-            for row in range(2):
-                for col in range(2):
-                    ax_cm.text(col, row, f"{matrix[row, col]:,}",
-                               ha="center", va="center", color="black", fontsize=12)
-            fig_cm.colorbar(image, ax=ax_cm, fraction=0.046, pad=0.04)
-            fig_cm.tight_layout()
-            st.pyplot(fig_cm, use_container_width=True)
-            plt.close(fig_cm)
+            section_title(t["monitoring_chart"])
 
-            st.markdown(f"### {t['importance']}")
-            fig_imp, ax_imp = plt.subplots(figsize=(9, 5))
-            ax_imp.barh(importance.index, importance.values, color="#d6ad62", edgecolor="#f2d493")
-            ax_imp.set_xlabel("Aggregated Random Forest feature importance")
-            ax_imp.set_title("Feature Importance - Tuned Random Forest")
-            fig_imp.tight_layout()
-            st.pyplot(fig_imp, use_container_width=True)
-            plt.close(fig_imp)
+            st.image(
+                str(MONITORING_IMAGE),
+                use_container_width=True
+            )
 
-            with st.expander(t["report"]):
-                st.code(report, language="text")
-        except Exception as error:
-            st.error("Could not generate model performance charts.")
-            st.exception(error)
+        st.caption(t["drift_note"])
 
-# ==========================================
-# ABOUT
-# ==========================================
+
+# =========================================================
+# 13. ABOUT PROJECT
+# =========================================================
 
 elif page == t["about"]:
 
-    header(t["about_title"], t["about_desc"])
+    page_header(
+        t["about_title"],
+        t["about_subtitle"]
+    )
 
     st.image(
         "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=85",
         use_container_width=True
     )
 
-    st.markdown(f"""
-    <div class="panel">
-        <h3>🏨 {t['description']}</h3>
-        <p>{t['description_text']}</p>
-    </div>
-    """, unsafe_allow_html=True)
+    info_panel(
+        "🏨 " + t["description"],
+        t["description_text"]
+    )
 
-    st.markdown(f"### 🧠 {t['models']}")
-    st.markdown("""
-    - Logistic Regression
-    - Decision Tree
-    - Random Forest
-    - Tuned Random Forest (Final Model)
-    """)
+    section_title("🧠 " + t["models"])
 
-    st.markdown(f"### ⚙️ {t['workflow']}")
-    st.markdown("""
-    1. Data inspection
-    2. Data cleaning
-    3. Data preprocessing
-    4. Model training
-    5. Hyperparameter tuning
-    6. Model evaluation
-    7. Interactive prediction
-    """)
+    model_cols = st.columns(4)
 
-    st.markdown(f"### 💻 {t['technologies']}")
-    st.markdown("""
-    Python • Pandas • NumPy • Scikit-learn • Matplotlib • Joblib • Streamlit
-    """)
-
-    # ==========================================
-    # DEVELOPERS
-    # ==========================================
-
-    st.markdown("---")
-    st.markdown(f"### 👨‍💻 {t['developers']}")
-    st.markdown(t["developers_desc"])
-
-    assets_path = BASE / "assets"
-
-    developers = [
-        ("Mahmoud Amr", "mahmoud.jpeg", "mahmoud_bio"),
-        ("Tarek Ahmed", "tarek.jpeg", "tarek_bio"),
-        ("Mazen Arafat", "mazen.jpeg", "mazen_bio")
+    model_names = [
+        "Logistic Regression",
+        "Decision Tree",
+        "Random Forest",
+        "Tuned Random Forest"
     ]
 
-    dev_columns = st.columns(3)
+    for col, model_name in zip(
+        model_cols,
+        model_names
+    ):
 
-    for column, (name, image_name, bio_key) in zip(dev_columns, developers):
-        with column:
-            photo_path = assets_path / image_name
+        with col:
+            info_panel(
+                "ML MODEL",
+                model_name
+            )
 
-            if photo_path.exists():
-                st.image(str(photo_path), use_container_width=True)
-            else:
-                st.info(f"{image_name} was not found in the assets folder.")
+    section_title("⚙️ " + t["workflow"])
+
+    workflow = [
+        "Data Inspection",
+        "Data Cleaning",
+        "Data Preprocessing",
+        "Baseline Model Training",
+        "Hyperparameter Tuning",
+        "Final Model Evaluation",
+        "Model Explainability",
+        "Recommendation Engine",
+        "Model Monitoring",
+        "Interactive Prediction"
+    ]
+
+    for index in range(0, len(workflow), 2):
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            st.markdown(
+                f"**{index + 1:02d}.** {workflow[index]}"
+            )
+
+        if index + 1 < len(workflow):
+
+            with col2:
+
+                st.markdown(
+                    f"**{index + 2:02d}.** {workflow[index + 1]}"
+                )
+
+    section_title("💻 " + t["technologies"])
+
+    technologies = [
+        "Python",
+        "Pandas",
+        "NumPy",
+        "Scikit-learn",
+        "Matplotlib",
+        "Joblib",
+        "Streamlit",
+        "Machine Learning"
+    ]
+
+    tech_cols = st.columns(4)
+
+    for index, tech in enumerate(technologies):
+
+        with tech_cols[index % 4]:
 
             st.markdown(f"""
-            <div class="dev-card">
-                <h3>{name}</h3>
-                <p>{t[bio_key]}</p>
+            <div class="panel" style="text-align:center;padding:15px;">
+                <span class="gold-text"><b>{tech}</b></span>
             </div>
             """, unsafe_allow_html=True)
 
+    st.markdown("---")
 
-# ==========================================
-# FOOTER
-# ==========================================
+    section_title("👨‍💻 " + t["developers"])
+
+    st.caption(t["developers_desc"])
+
+    developers = [
+        (
+            "Mahmoud Amr",
+            t["mahmoud_bio"],
+            ASSETS / "mahmoud.jpeg"
+        ),
+        (
+            "Tarek Ahmed",
+            t["tarek_bio"],
+            ASSETS / "tarek.jpeg"
+        ),
+        (
+            "Mazen Arafat",
+            t["mazen_bio"],
+            ASSETS / "mazen.jpeg"
+        )
+    ]
+
+    dev_cols = st.columns(3)
+
+    for col, (name, bio, photo) in zip(
+        dev_cols,
+        developers
+    ):
+
+        with col:
+
+            if photo.exists():
+
+                st.image(
+                    str(photo),
+                    use_container_width=True
+                )
+
+            else:
+
+                st.warning(
+                    f"{photo.name} was not found in the assets folder."
+                )
+
+            st.markdown(f"""
+            <div class="dev-card">
+                <h3>{escape(name)}</h3>
+                <p>{escape(bio)}</p>
+            </div>
+            """, unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    section_title("📄 Project Documentation")
+
+    show_pdf_download(
+        t["download_report"],
+        t["report_caption"]
+    )
+
+
+# =========================================================
+# 14. FOOTER
+# =========================================================
 
 st.markdown("---")
+
 st.markdown(
-    f"<center style='color:#8da0b8;padding:12px'>{t['footer']}</center>",
+    f"""
+    <div style="
+        text-align:center;
+        padding:20px 8px;
+        color:#999184;
+        font-size:10px;
+        letter-spacing:1px;
+    ">
+        {escape(t["brand"])}
+        <br>
+        <span style="color:#D4AF67;">
+            Intelligent Analytics • Random Forest
+        </span>
+        <br>
+        <span style="color:#716A5E;font-size:9px;">
+            Hotel Risk Manager © 2026
+        </span>
+    </div>
+    """,
     unsafe_allow_html=True
 )
