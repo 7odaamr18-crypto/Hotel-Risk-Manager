@@ -182,162 +182,273 @@ T = {
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap');
+
+:root {
+    --bg: #080807;
+    --surface: rgba(22, 20, 16, .88);
+    --surface-2: rgba(31, 27, 20, .82);
+    --gold: #d6ad62;
+    --gold-light: #f2d493;
+    --gold-dark: #8e672e;
+    --text: #f7f1e5;
+    --muted: #b9ad98;
+    --line: rgba(214, 173, 98, .30);
+}
 
 .stApp {
-    background: #08111f;
-    color: #f1f5f9;
+    background:
+        radial-gradient(ellipse at 80% 0%, rgba(143, 99, 37, .13), transparent 34%),
+        radial-gradient(ellipse at 0% 100%, rgba(143, 99, 37, .08), transparent 32%),
+        var(--bg);
+    color: var(--text);
 }
 
 html, body, [class*="css"] {
     font-family: 'Inter', 'Cairo', sans-serif;
+    color: var(--text);
+}
+
+[data-testid="stHeader"] {
+    background: rgba(8, 8, 7, .72);
 }
 
 [data-testid="stSidebar"] {
-    background: #101c30;
-    border-right: 1px solid #263750;
+    background: linear-gradient(180deg, #11100d 0%, #090908 100%);
+    border-right: 1px solid var(--line);
+    box-shadow: 8px 0 30px rgba(0,0,0,.28);
 }
 
 [data-testid="stSidebar"] * {
-    color: #e5eaf2;
+    color: #eee4d1;
+}
+
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3 {
+    color: var(--gold-light);
+    font-family: 'Playfair Display', 'Cairo', serif;
+    letter-spacing: .5px;
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    border-radius: 12px;
+    padding: 7px 10px;
+    transition: all .2s ease;
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+    background: rgba(214, 173, 98, .12);
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] input:checked + div {
+    color: var(--gold-light);
 }
 
 .hero {
-    background: linear-gradient(90deg, rgba(5,15,30,.96), rgba(5,15,30,.55)),
-    url("https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1800&q=85");
+    position: relative;
+    overflow: hidden;
+    background:
+        linear-gradient(90deg, rgba(5,5,4,.97) 0%, rgba(8,7,5,.82) 48%, rgba(8,7,5,.20) 100%),
+        url("https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1800&q=85");
     background-size: cover;
     background-position: center;
-    border: 1px solid #30435c;
+    border: 1px solid rgba(214,173,98,.55);
     border-radius: 22px;
     padding: 48px 38px;
-    min-height: 260px;
+    min-height: 265px;
     display: flex;
     flex-direction: column;
     justify-content: center;
     margin-bottom: 25px;
+    box-shadow: 0 16px 42px rgba(0,0,0,.35), inset 0 0 35px rgba(214,173,98,.06);
+}
+
+.hero:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(115deg, transparent 55%, rgba(214,173,98,.09));
 }
 
 .hero h1 {
-    color: white;
-    font-size: 38px;
+    color: var(--gold-light);
+    font-family: 'Playfair Display', 'Cairo', serif;
+    font-size: clamp(30px, 3vw, 43px);
     font-weight: 800;
-    margin-bottom: 8px;
+    margin: 8px 0;
+    text-shadow: 0 3px 18px rgba(0,0,0,.6);
 }
 
 .hero p {
-    color: #d5e0ed;
+    color: #eee5d7;
     font-size: 16px;
 }
 
 .eyebrow {
-    color: #d6b66d;
-    font-weight: 700;
+    color: var(--gold);
+    font-weight: 800;
     letter-spacing: 3px;
     font-size: 12px;
 }
 
 .page-title {
+    font-family: 'Playfair Display', 'Cairo', serif;
     font-size: 32px;
     font-weight: 800;
-    color: #f8fafc;
+    color: var(--gold-light);
     margin-bottom: 5px;
 }
 
 .page-subtitle {
-    color: #9aabc0;
+    color: var(--muted);
     margin-bottom: 25px;
 }
 
 .metric {
-    background: linear-gradient(145deg, #182943, #111d31);
-    border: 1px solid #2a405d;
+    background: linear-gradient(145deg, rgba(39,33,24,.94), rgba(13,12,10,.96));
+    border: 1px solid rgba(214,173,98,.48);
     border-radius: 17px;
     padding: 20px;
     min-height: 135px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,231,184,.06);
+    backdrop-filter: blur(12px);
+    transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.metric:hover {
+    transform: translateY(-3px);
+    border-color: var(--gold-light);
+    box-shadow: 0 12px 28px rgba(0,0,0,.34), 0 0 18px rgba(214,173,98,.10);
 }
 
 .metric-label {
-    color: #9aabc0;
+    color: #c9bda8;
     font-size: 13px;
     font-weight: 600;
 }
 
 .metric-value {
-    color: #f8fafc;
+    color: var(--gold-light);
+    font-family: 'Playfair Display', 'Inter', 'Cairo', serif;
     font-size: 29px;
     font-weight: 800;
     margin-top: 12px;
 }
 
 .metric-note {
-    color: #40c9b3;
+    color: #91c98d;
     font-size: 12px;
     margin-top: 5px;
 }
 
-.panel {
-    background: #111f34;
-    border: 1px solid #2b405b;
+.panel, .dev-card {
+    background: linear-gradient(145deg, rgba(34,29,21,.88), rgba(14,13,11,.94));
+    border: 1px solid var(--line);
     border-radius: 17px;
     padding: 23px;
     margin: 12px 0;
+    box-shadow: 0 10px 28px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,235,194,.04);
+    backdrop-filter: blur(12px);
 }
 
-.panel h3 {
-    color: #f8fafc;
+.panel h3, .dev-card h3 {
+    color: var(--gold-light);
+    font-family: 'Playfair Display', 'Cairo', serif;
 }
 
-.panel p {
-    color: #b8c5d6;
+.panel p, .dev-card p {
+    color: #d1c7b6;
     line-height: 1.8;
 }
 
 .gold {
-    color: #dfbd72;
+    color: var(--gold-light);
 }
 
 div.stButton > button, div.stFormSubmitButton > button {
-    background: linear-gradient(90deg, #b58b43, #dfbd72);
-    color: #101827;
-    border: 0;
+    background: linear-gradient(110deg, #9c7337, #e2bd75 55%, #f0d99f);
+    color: #100e0a;
+    border: 1px solid #f0d99f;
     border-radius: 11px;
     font-weight: 800;
     min-height: 46px;
+    box-shadow: 0 5px 18px rgba(185,139,66,.18);
+    transition: all .2s ease;
 }
 
 div.stButton > button:hover, div.stFormSubmitButton > button:hover {
-    color: #101827;
-    border: 0;
-    background: #efd18b;
+    color: #080706;
+    border: 1px solid #fff0c8;
+    background: linear-gradient(110deg, #d3a957, #f5dfa9);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(214,173,98,.24);
 }
 
-div[data-baseweb="select"] > div {
-    background: #182943;
-    border-color: #344b68;
+div[data-baseweb="select"] > div,
+.stNumberInput input,
+.stTextInput input,
+.stTextArea textarea {
+    background: #17140f;
+    color: var(--text);
+    border-color: rgba(214,173,98,.38);
+    border-radius: 10px;
 }
 
-.stNumberInput input {
-    background: #182943;
-    color: white;
+div[data-baseweb="select"] > div:focus-within,
+.stNumberInput input:focus,
+.stTextInput input:focus {
+    border-color: var(--gold-light);
+    box-shadow: 0 0 0 1px var(--gold-light);
 }
 
 [data-testid="stMetric"] {
-    background: #14243a;
-    border: 1px solid #2a405d;
+    background: linear-gradient(145deg, #211c14, #100f0c);
+    border: 1px solid var(--line);
     border-radius: 14px;
     padding: 15px;
 }
 
+[data-testid="stMetricLabel"] {
+    color: var(--muted);
+}
+
 [data-testid="stMetricValue"] {
-    color: #f8fafc;
+    color: var(--gold-light);
 }
 
 .stProgress > div > div > div > div {
-    background: #d5ae61;
+    background: linear-gradient(90deg, var(--gold-dark), var(--gold-light));
+}
+
+[data-testid="stImage"] img {
+    border-radius: 15px;
+    border: 1px solid rgba(214,173,98,.24);
+    box-shadow: 0 10px 28px rgba(0,0,0,.28);
+}
+
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.stTabs [data-baseweb="tab"] {
+    color: #d7c9b1;
+}
+
+.stTabs [aria-selected="true"] {
+    color: var(--gold-light) !important;
+    border-bottom-color: var(--gold-light) !important;
 }
 
 hr {
-    border-color: #293d57;
+    border-color: rgba(214,173,98,.24);
 }
 
 footer {
@@ -345,22 +456,19 @@ footer {
 }
 
 .dev-card {
-    background: linear-gradient(145deg, #182943, #111d31);
-    border: 1px solid #2a405d;
-    border-radius: 17px;
-    padding: 18px;
     min-height: 180px;
     margin-top: 10px;
 }
 
 .dev-card h3 {
-    color: #dfbd72;
     margin-bottom: 8px;
 }
 
-.dev-card p {
-    color: #b8c5d6;
-    line-height: 1.8;
+@media (max-width: 768px) {
+    .hero { padding: 30px 22px; min-height: 220px; }
+    .hero h1 { font-size: 29px; }
+    .page-title { font-size: 26px; }
+    .metric { min-height: 115px; padding: 16px; }
 }
 </style>
 """, unsafe_allow_html=True)
@@ -691,7 +799,8 @@ elif page == t["predict"]:
             ax_shap.barh(
                 importance_df["Feature"],
                 importance_df["SHAP Impact"],
-                color=bar_colors
+                color=bar_colors,
+                edgecolor="#d6ad62"
             )
             ax_shap.axvline(0, color="black", linewidth=0.8)
             ax_shap.set_xlabel("SHAP Value")
@@ -812,7 +921,7 @@ elif page == t["performance"]:
 
             st.markdown(f"### {t['matrix']}")
             fig_cm, ax_cm = plt.subplots(figsize=(7, 5))
-            image = ax_cm.imshow(matrix, cmap="Blues")
+            image = ax_cm.imshow(matrix, cmap="YlOrBr")
             ax_cm.set_xticks([0, 1], labels=["Not Canceled", "Canceled"])
             ax_cm.set_yticks([0, 1], labels=["Not Canceled", "Canceled"])
             ax_cm.set_xlabel("Predicted label")
@@ -829,7 +938,7 @@ elif page == t["performance"]:
 
             st.markdown(f"### {t['importance']}")
             fig_imp, ax_imp = plt.subplots(figsize=(9, 5))
-            ax_imp.barh(importance.index, importance.values)
+            ax_imp.barh(importance.index, importance.values, color="#d6ad62", edgecolor="#f2d493")
             ax_imp.set_xlabel("Aggregated Random Forest feature importance")
             ax_imp.set_title("Feature Importance - Tuned Random Forest")
             fig_imp.tight_layout()
