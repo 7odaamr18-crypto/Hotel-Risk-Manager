@@ -185,9 +185,9 @@ st.markdown("""
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap');
 
 :root {
-    --bg: #080807;
-    --surface: rgba(22, 20, 16, .88);
-    --surface-2: rgba(31, 27, 20, .82);
+    --bg: #050505;
+    --surface: rgba(17, 17, 17, .94);
+    --surface-2: rgba(25, 25, 25, .92);
     --gold: #d6ad62;
     --gold-light: #f2d493;
     --gold-dark: #8e672e;
@@ -214,7 +214,7 @@ html, body, [class*="css"] {
 }
 
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #11100d 0%, #090908 100%);
+    background: linear-gradient(180deg, #101010 0%, #050505 100%);
     border-right: 1px solid var(--line);
     box-shadow: 8px 0 30px rgba(0,0,0,.28);
 }
@@ -307,7 +307,7 @@ html, body, [class*="css"] {
 }
 
 .metric {
-    background: linear-gradient(145deg, rgba(39,33,24,.94), rgba(13,12,10,.96));
+    background: linear-gradient(145deg, #191919, #090909);
     border: 1px solid rgba(214,173,98,.48);
     border-radius: 17px;
     padding: 20px;
@@ -344,7 +344,7 @@ html, body, [class*="css"] {
 }
 
 .panel, .dev-card {
-    background: linear-gradient(145deg, rgba(34,29,21,.88), rgba(14,13,11,.94));
+    background: linear-gradient(145deg, #171717, #0a0a0a);
     border: 1px solid var(--line);
     border-radius: 17px;
     padding: 23px;
@@ -470,8 +470,41 @@ footer {
     .page-title { font-size: 26px; }
     .metric { min-height: 115px; padding: 16px; }
 }
+/* Refined dark surfaces for dropdowns, expanders and data widgets */
+[data-baseweb="popover"], [data-baseweb="menu"], [role="listbox"] {
+    background: #151515 !important;
+    color: var(--text) !important;
+}
+[data-baseweb="option"] {
+    background: #151515 !important;
+    color: var(--text) !important;
+}
+[data-baseweb="option"]:hover { background: #292216 !important; }
+[data-testid="stExpander"] {
+    background: rgba(17,17,17,.88);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+[data-testid="stTable"] {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
 </style>
 """, unsafe_allow_html=True)
+
+# Keep Matplotlib charts consistent with the black-and-gold interface.
+plt.rcParams.update({
+    "figure.facecolor": "#0b0b0b",
+    "axes.facecolor": "#111111",
+    "axes.edgecolor": "#c9a45c",
+    "axes.labelcolor": "#eee5d2",
+    "text.color": "#f0d99d",
+    "xtick.color": "#d8cdb9",
+    "ytick.color": "#d8cdb9",
+    "grid.color": "#34302a",
+})
 
 # ==========================================
 # LOAD MODEL
