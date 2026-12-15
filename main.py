@@ -782,10 +782,10 @@ auc_value = get_metric_value(
     ["roc_auc", "auc", "test_roc_auc"]
 )
 
-accuracy_display = format_percentage(accuracy_value, "74.52%")
-precision_display = format_percentage(precision_value, "52.79%")
+accuracy_display = format_percentage(accuracy_value, "74.46%")
+precision_display = format_percentage(precision_value, "52.70%")
 recall_display = format_percentage(recall_value, "69.27%")
-f1_display = format_percentage(f1_value, "59.92%")
+f1_display = format_percentage(f1_value, "59.86%")
 auc_display = format_percentage(auc_value, "80.56%")
 
 # =========================================================
