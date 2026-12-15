@@ -6,6 +6,8 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 from html import escape
 import uuid
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import confusion_matrix, classification_report, ConfusionMatrixDisplay
 
 # =========================================================
 # 1. PAGE CONFIGURATION
@@ -19,7 +21,7 @@ st.set_page_config(
 )
 
 BASE = Path(__file__).resolve().parent
-ASSETS = BASE / "assets"
+ASSETS = BASE
 
 MODEL_PATH = BASE / "tuned_random_forest.pkl.gz"
 METRICS_PATH = BASE / "test_metrics.csv"
@@ -756,6 +758,52 @@ def format_percentage(value, fallback):
 metrics_df = load_csv(str(METRICS_PATH))
 importance_df = load_csv(str(IMPORTANCE_PATH))
 monitoring_df = load_csv(str(MONITORING_PATH))
+
+
+@st.cache_data(show_spinner="Preparing model performance charts...")
+def build_test_artifacts():
+    data_path = BASE / "hotel_cleaned.csv"
+    if not data_path.exists():
+        return None, None
+    data = pd.read_csv(data_path)
+    feature_names = [
+        "hotel", "lead_time", "adults", "children",
+        "previous_cancellations", "market_segment",
+        "deposit_type", "adr", "total_of_special_requests"
+    ]
+    if "is_canceled" not in data.columns or any(x not in data.columns for x in feature_names):
+        return None, None
+    X, y = data[feature_names], data["is_canceled"]
+    _, X_temp, _, y_temp = train_test_split(
+        X, y, test_size=0.30, random_state=42, stratify=y
+    )
+    _, X_test, _, y_test = train_test_split(
+        X_temp, y_temp, test_size=0.50, random_state=42, stratify=y_temp
+    )
+    predictions = model.predict(X_test)
+    matrix = confusion_matrix(y_test, predictions)
+    report = classification_report(
+        y_test, predictions,
+        target_names=["Not Canceled", "Canceled"],
+        zero_division=0
+    )
+    return matrix.tolist(), report
+
+
+def build_feature_importance():
+    if importance_df is not None and not importance_df.empty:
+        return importance_df.copy()
+    try:
+        preprocessor = model.named_steps.get("preprocessing")
+        classifier = model.named_steps.get("model")
+        if preprocessor is None or classifier is None or not hasattr(classifier, "feature_importances_"):
+            return None
+        names = preprocessor.get_feature_names_out()
+        values = classifier.feature_importances_
+        result = pd.DataFrame({"Feature": names, "Importance": values})
+        return result.sort_values("Importance", ascending=False)
+    except Exception:
+        return None
 
 accuracy_value = get_metric_value(
     metrics_df,
@@ -1537,16 +1585,14 @@ elif page == t["predict"]:
 
             section_title("🔍 " + t["why"])
 
-            if importance_df is not None and not importance_df.empty:
-
+            current_importance = build_feature_importance()
+            if current_importance is not None and not current_importance.empty:
                 st.caption(t["global_note"])
-
                 st.dataframe(
-                    importance_df.head(10),
+                    current_importance.head(10),
                     use_container_width=True,
                     hide_index=True
                 )
-
             else:
                 st.info(t["run_explainability"])
 
@@ -1593,30 +1639,40 @@ elif page == t["performance"]:
     section_title("📊 " + t["matrix"])
 
     if CONFUSION_PATH.exists():
-
-        st.image(
-            str(CONFUSION_PATH),
-            use_container_width=True
-        )
-
+        st.image(str(CONFUSION_PATH), use_container_width=True)
     else:
-        st.info(t["run_confusion"])
+        with st.spinner("Generating test confusion matrix..."):
+            test_matrix, test_report = build_test_artifacts()
+        if test_matrix is not None:
+            fig, ax = plt.subplots(figsize=(7, 5))
+            ConfusionMatrixDisplay(
+                confusion_matrix=test_matrix,
+                display_labels=["Not Canceled", "Canceled"]
+            ).plot(ax=ax, cmap="Blues", colorbar=False)
+            ax.set_title("Tuned Random Forest - Test Confusion Matrix")
+            fig.tight_layout()
+            st.pyplot(fig, use_container_width=True)
+            plt.close(fig)
+        else:
+            st.info(t["run_confusion"])
 
     st.markdown("---")
 
     section_title("✦ " + t["importance"])
 
-    if importance_df is not None and not importance_df.empty:
+    current_importance = build_feature_importance()
+
+    if current_importance is not None and not current_importance.empty:
 
         st.dataframe(
-            importance_df,
+            current_importance,
             use_container_width=True,
             hide_index=True
         )
 
         feature_column = next(
             (
-                column for column in importance_df.columns
+                column for column in current_importance.columns
                 if str(column).strip().lower()
                 in ["feature", "features"]
             ),
@@ -1639,7 +1695,7 @@ elif page == t["performance"]:
 
         if feature_column and value_column:
 
-            chart_data = importance_df[
+            chart_data = current_importance[
                 [feature_column, value_column]
             ].copy()
 
@@ -1703,17 +1759,11 @@ elif page == t["performance"]:
 
     with st.expander(t["classification"]):
 
-        classification_text = load_text_file(
-            CLASSIFICATION_PATH
-        )
-
+        classification_text = load_text_file(CLASSIFICATION_PATH)
+        if not classification_text:
+            _, classification_text = build_test_artifacts()
         if classification_text:
-
-            st.code(
-                classification_text,
-                language="text"
-            )
-
+            st.code(classification_text, language="text")
         else:
             st.info(t["run_classification"])
 
@@ -1730,10 +1780,15 @@ elif page == t["monitoring"]:
     )
 
     if monitoring_df is None or monitoring_df.empty:
+        try:
+            import monitoring as monitoring_module
+            monitoring_module.main()
+            monitoring_df = load_csv(str(MONITORING_PATH))
+        except Exception as monitoring_error:
+            st.warning(t["run_monitoring"])
+            st.caption(str(monitoring_error))
 
-        st.warning(t["run_monitoring"])
-
-    else:
+    if monitoring_df is not None and not monitoring_df.empty:
 
         summary_text = load_text_file(
             MONITORING_SUMMARY
@@ -1895,17 +1950,17 @@ elif page == t["about"]:
         (
             "Mahmoud Amr",
             t["mahmoud_bio"],
-            ASSETS / "mahmoud.jpeg"
+            BASE / "mahmoud.jpeg"
         ),
         (
             "Tarek Ahmed",
             t["tarek_bio"],
-            ASSETS / "tarek.jpeg"
+            BASE / "tarek.jpeg"
         ),
         (
             "Mazen Arafat",
             t["mazen_bio"],
-            ASSETS / "mazen.jpeg"
+            BASE / "mazen.jpeg"
         )
     ]
 
@@ -1928,7 +1983,7 @@ elif page == t["about"]:
             else:
 
                 st.warning(
-                    f"{photo.name} was not found in the assets folder."
+                    f"{photo.name} was not found in the repository root. Please upload this image."
                 )
 
             st.markdown(f"""
@@ -1937,6 +1992,12 @@ elif page == t["about"]:
                 <p>{escape(bio)}</p>
             </div>
             """, unsafe_allow_html=True)
+
+    team_photo = BASE / "team.jpeg"
+    if team_photo.exists():
+        st.markdown("---")
+        section_title("🤝 " + ("Our Team" if not is_ar else "فريق المشروع"))
+        st.image(str(team_photo), use_container_width=True)
 
     st.markdown("---")
 
