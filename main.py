@@ -97,6 +97,7 @@ T = {
         "developers_desc": "The students behind Hotel Risk Manager.",
         "mahmoud_bio": "Mahmoud Amr is a third-year Computer Science student at the Egyptian Chinese University, interested in software development and machine learning.",
         "tarek_bio": "Tarek Ahmed is a third-year Computer Science student at the Egyptian Chinese University, interested in technology and building practical software solutions.",
+        "mazen_bio": "Mazen Arafat is a third-year Computer Science student at the Egyptian Chinese University, interested in technology and software development.",
         "team_title": "Our Team",
         "team_desc": "A collaborative student project combining data analysis, machine learning, and software development."
     },
@@ -169,6 +170,7 @@ T = {
         "developers_desc": "الطلاب القائمون على تطوير مشروع مدير مخاطر الفنادق.",
         "mahmoud_bio": "محمود عمرو طالب في السنة الثالثة بكلية علوم الحاسب بالجامعة المصرية الصينية، مهتم بتطوير البرمجيات وتعلم الآلة.",
         "tarek_bio": "طارق أحمد طالب في السنة الثالثة بكلية علوم الحاسب بالجامعة المصرية الصينية، مهتم بالتكنولوجيا وبناء حلول برمجية عملية.",
+        "mazen_bio": "مازن عرفات طالب في السنة الثالثة بكلية علوم الحاسب بالجامعة المصرية الصينية، مهتم بالتكنولوجيا وتطوير البرمجيات.",
         "team_title": "فريق العمل",
         "team_desc": "مشروع طلابي تعاوني يجمع بين تحليل البيانات وتعلم الآلة وتطوير البرمجيات."
     }
@@ -894,45 +896,30 @@ elif page == t["about"]:
 
     assets_path = BASE / "assets"
 
-    mahmoud_photo = assets_path / "mahmoud.jpeg"
-    tarek_photo = assets_path / "tarek.jpeg"
-    team_photo = assets_path / "team.jpeg"
+    developers = [
+        ("Mahmoud Amr", "mahmoud.jpeg", "mahmoud_bio"),
+        ("Tarek Ahmed", "tarek.jpeg", "tarek_bio"),
+        ("Mazen Arafat", "mazen.jpeg", "mazen_bio")
+    ]
 
-    dev1, dev2 = st.columns(2)
+    dev_columns = st.columns(3)
 
-    with dev1:
-        if mahmoud_photo.exists():
-            st.image(str(mahmoud_photo), use_container_width=True)
-        else:
-            st.info("mahmoud.jpeg was not found in the assets folder.")
+    for column, (name, image_name, bio_key) in zip(dev_columns, developers):
+        with column:
+            photo_path = assets_path / image_name
 
-        st.markdown(f"""
-        <div class="dev-card">
-            <h3>Mahmoud Amr</h3>
-            <p>{t["mahmoud_bio"]}</p>
-        </div>
-        """, unsafe_allow_html=True)
+            if photo_path.exists():
+                st.image(str(photo_path), use_container_width=True)
+            else:
+                st.info(f"{image_name} was not found in the assets folder.")
 
-    with dev2:
-        if tarek_photo.exists():
-            st.image(str(tarek_photo), use_container_width=True)
-        else:
-            st.info("tarek.jpeg was not found in the assets folder.")
+            st.markdown(f"""
+            <div class="dev-card">
+                <h3>{name}</h3>
+                <p>{t[bio_key]}</p>
+            </div>
+            """, unsafe_allow_html=True)
 
-        st.markdown(f"""
-        <div class="dev-card">
-            <h3>Tarek Ahmed</h3>
-            <p>{t["tarek_bio"]}</p>
-        </div>
-        """, unsafe_allow_html=True)
-
-    st.markdown(f"### 📸 {t['team_title']}")
-    st.markdown(t["team_desc"])
-
-    if team_photo.exists():
-        st.image(str(team_photo), use_container_width=True)
-    else:
-        st.info("team.jpeg was not found in the assets folder.")
 
 # ==========================================
 # FOOTER
